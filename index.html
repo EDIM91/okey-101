@@ -2219,7 +2219,7 @@
                 toastMsg = `${players[seatIdx].name}, yerdeki Okey'i aldı!`;
                 // Ceza Tablosu: "Yere konan okeyin rakip tarafından alınması -> 101 -> Okeyi yere koyana"
                 if (previousOwnerSeat !== undefined && previousOwnerSeat !== seatIdx) {
-                    applyPenalty(previousOwnerSeat, 101, "Yere koyduğu Okey rakip tarafından alındı (+101)");
+                    applyPenalty(previousOwnerSeat, 101, "Açtığı perdeki Okey rakip tarafından alındı (+101)");
                 }
             }
 
