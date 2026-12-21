@@ -4525,14 +4525,14 @@
         function placeSmartSeriesOnRack(readyBlocks, nearReadyTiles, potentialGroups, deadTiles) {
             const allInputTiles = [
                 ...readyBlocks.flat(),
-                ...nearReadyTiles.flat(),
                 ...potentialGroups.flat(),
+                ...nearReadyTiles.flat(),
                 ...deadTiles
             ];
             rack.fill(null);
             const placedIds = new Set();
 
-            // 1. Önce hazır perleri (readyBlocks) üst satırdan başlayarak boşlukla yerleştir
+            // 1. Hazır perleri (readyBlocks) üst satırdan (r=0) başlayarak aralarında 1 boşlukla yerleştir
             let r = 0, c = 0;
             for (const block of readyBlocks) {
                 if (c > 0 && c + block.length > 15) {
@@ -4546,69 +4546,59 @@
                         placedIds.add(tile.id);
                         c++;
                     }
-                    c++; // Perler arası 1 yuva boşluk
+                    c++; // Perler arası 1 yuva boşluk (korunacak)
                 }
             }
 
-            // 2. İkili / yakın potansiyel grupları ve komşu taşları sığdığı yere yerleştir
-            const secondaryBlocks = [...potentialGroups, ...nearReadyTiles];
-            if (r === 0 && c > 0) {
-                // Üst satırda hazır per varsa potansiyel grupları alt satırdan başlatmak daha okunaklı olur
-                r = 1;
-                c = 0;
-            }
-            for (const grp of secondaryBlocks) {
-                const unplacedGrp = grp.filter(t => !placedIds.has(t.id));
-                if (unplacedGrp.length === 0) continue;
-                if (c > 0 && c + unplacedGrp.length > 15) {
-                    r++;
-                    c = 0;
-                }
-                if (r <= 1 && c + unplacedGrp.length <= 15) {
-                    for (const tile of unplacedGrp) {
-                        rack[r * 15 + c] = tile;
-                        placedIds.add(tile.id);
-                        c++;
+            // Üst satırda son perden sonra kalınan sütunu kaydet (alt sıra dolarsa buradan devam edilecek)
+            const topEndCol = (r === 0) ? c : 15;
+
+            // 2. Seri per olmayan tüm taşları (ikili gruplar + tekil taşlar) topla
+            const nonSeriesBlocks = [...potentialGroups, ...nearReadyTiles];
+            const orderedNonSeries = [];
+            const seenNonSeries = new Set();
+
+            for (const grp of nonSeriesBlocks) {
+                for (const t of grp) {
+                    if (!placedIds.has(t.id) && !seenNonSeries.has(t.id)) {
+                        orderedNonSeries.push(t);
+                        seenNonSeries.add(t.id);
                     }
-                    c++; // Grup sonu 1 yuva boşluk
                 }
             }
-
-            // 3. Kayıpsız yerleştirme garantisi: Henüz yerleşmemiş TÜM taşları boş yuvalara doldur
-            const remainingTiles = allInputTiles.filter(t => !placedIds.has(t.id));
-            if (remainingTiles.length > 0) {
-                // Önce mevcut imleçten (r, c) itibaren boş yuvalara diz
-                while (remainingTiles.length > 0 && r < 2) {
-                    if (c >= 15) {
-                        r++;
-                        c = 0;
-                        continue;
-                    }
-                    if (rack[r * 15 + c] === null) {
-                        const tile = remainingTiles.shift();
-                        rack[r * 15 + c] = tile;
-                        placedIds.add(tile.id);
-                    }
-                    c++;
+            for (const t of allInputTiles) {
+                if (!placedIds.has(t.id) && !seenNonSeries.has(t.id)) {
+                    orderedNonSeries.push(t);
+                    seenNonSeries.add(t.id);
                 }
+            }
 
-                // Hâlâ kalan taş varsa (ör. satır sonu boşlukları yüzünden) 0..29 arası herhangi bir boş yuvaya koy
-                for (let idx = 0; idx < 30 && remainingTiles.length > 0; idx++) {
-                    if (rack[idx] === null) {
-                        const tile = remainingTiles.shift();
-                        rack[idx] = tile;
-                        placedIds.add(tile.id);
-                    }
-                }
+            // 3. Per olmayanları ÖNCE alt sıraya (indeks 15..29) yerleştir
+            // (Hazır perler alt sıraya taşmışsa r=1'deki boş kalan yerden başlar)
+            let bottomCol = (r === 1) ? c : 0;
+            while (orderedNonSeries.length > 0 && bottomCol < 15) {
+                const tile = orderedNonSeries.shift();
+                rack[15 + bottomCol] = tile;
+                placedIds.add(tile.id);
+                bottomCol++;
+            }
 
-                // Son çare: 1 boşlukluk grup ayırıcıları sıkıştırarak tüm taşların ıstakada kalmasını kesinleştir
-                if (remainingTiles.length > 0) {
-                    const compacted = rack.filter(t => t !== null);
-                    for (const t of remainingTiles) compacted.push(t);
-                    rack.fill(null);
-                    for (let idx = 0; idx < Math.min(30, compacted.length); idx++) {
-                        rack[idx] = compacted[idx];
-                    }
+            // 4. Alt sıraya sığmayan varsa, üst sıradaki son perin yanındaki 1 boşluktan sonra diz
+            let topCol = topEndCol;
+            while (orderedNonSeries.length > 0 && topCol < 15) {
+                const tile = orderedNonSeries.shift();
+                rack[topCol] = tile;
+                placedIds.add(tile.id);
+                topCol++;
+            }
+
+            // 5. Son emniyet: Hâlâ taş kaldıysa (15+15 sınırında ayırıcı boşluklar yer tuttuysa) sadece boşlukları daralt
+            if (orderedNonSeries.length > 0) {
+                const compacted = rack.filter(t => t !== null);
+                for (const t of orderedNonSeries) compacted.push(t);
+                rack.fill(null);
+                for (let idx = 0; idx < Math.min(30, compacted.length); idx++) {
+                    rack[idx] = compacted[idx];
                 }
             }
 
