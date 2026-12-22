@@ -2187,7 +2187,7 @@
                 if (!wasAlreadyOpened) {
                     if (isKatlamali) {
                         currentMinSeriesThreshold = Math.max(currentMinSeriesThreshold, totalVal + 1);
-                        if (totalVal >= 151) {
+                        if (totalVal >= 150) {
                             applyPenalty(seatIdx, -101, `${totalVal} Seri Rekoru (-101)`);
                         }
                     }
@@ -2219,7 +2219,7 @@
                 toastMsg = `${players[seatIdx].name}, yerdeki Okey'i aldı!`;
                 // Ceza Tablosu: "Yere konan okeyin rakip tarafından alınması -> 101 -> Okeyi yere koyana"
                 if (previousOwnerSeat !== undefined && previousOwnerSeat !== seatIdx) {
-                    applyPenalty(previousOwnerSeat, 101, "Açtığı perdeki Okey rakip tarafından alındı (+101)");
+                    applyPenalty(previousOwnerSeat, 101, "Per'de kullanılan Okey rakip tarafından çekildi (+101)");
                 }
             }
 
@@ -2339,13 +2339,14 @@
             if (myTiles.length === 0) return 0;
             if (!hasPlayerOpened) {
                 const anyPairOpened = players.some(p => p.openedByPairs);
-                return (isKatlamali && anyPairOpened) ? 404 : 202;
+                return anyPairOpened ? 404 : 202;
             }
-            return myTiles.reduce((sum, t) => {
+            const base = myTiles.reduce((sum, t) => {
                 if (isActualOkey(t)) return sum + 101;
                 if (t.isFakeOkey && okeyTile) return sum + okeyTile.number;
                 return sum + t.number;
             }, 0);
+            return openedByPairs ? base * 2 : base;
         }
 
         function triggerRoundEndPenalties(winnerSeatIdx, bannerToast, winnerLabel) {
@@ -2643,7 +2644,12 @@
                 showToast("Sol tarafında çekilecek taş yok.");
                 return;
             }
-
+            const topLeftTile = leftPile[leftPile.length - 1];
+            if (topLeftTile && isActualOkey(topLeftTile)) {
+                showToast("Atılan Okey yerden alınamaz!");
+                return;
+            }
+           
             if (netMode === 'host') {
                 processDrawLeft(mySeatIndex);
             } else if (netMode === 'client' && hostConn) {
@@ -2662,7 +2668,7 @@
             if (isKatlamali) {
                 btn.innerText = "Mod: Katlamalı";
                 btn.classList.add('katlamali');
-                showToast("Katlamalı Mod: Baraj yükselir; 151+ seri veya 7+ çift -101 rekor yazar.");
+                showToast("Katlamalı Mod: Baraj yükselir; 150+ seri veya 7+ çift -101 rekor yazar.");
             } else {
                 btn.innerText = "Mod: Düz";
                 btn.classList.remove('katlamali');
@@ -3413,7 +3419,7 @@
 
             let modeUsed = 'series';
             if (canOpenSeries && canOpenPairs) {
-                modeUsed = (pairsTotal >= 7 || (seriesTotal < 151 && pairsTotal > 5)) ? 'pair' : 'series';
+                modeUsed = (pairsTotal >= 7 || (seriesTotal < 150 && pairsTotal > 5)) ? 'pair' : 'series';
             } else if (canOpenPairs) {
                 modeUsed = 'pair';
             }
@@ -3511,7 +3517,7 @@
                         lastOpenerText = ` (Sen: ${Math.floor(totalVal / 3)} (${totalVal}))`;
                         if (isKatlamali) {
                             currentMinSeriesThreshold = Math.max(currentMinSeriesThreshold, totalVal + 1);
-                            if (totalVal >= 151) reportPenalty(-101, `${totalVal} Seri Rekoru (-101)`);
+                            if (totalVal >= 150) { reportPenalty(-101, `${totalVal} Seri Rekoru (-101)`); }
                         }
                     }
                 }
@@ -3630,7 +3636,7 @@
                     } else {
                         lastOpenerText = ` (Sen: ${Math.floor(totalVal / 3)} (${totalVal}))`;
                         if (isKatlamali) currentMinSeriesThreshold = totalVal + 1;
-                        if (isKatlamali && totalVal >= 151) reportPenalty(-101, `${totalVal} Seri Rekoru (-101)`);
+                        if (isKatlamali && totalVal >= 150) reportPenalty(-101, `${totalVal} Seri Rekoru (-101)`);
                     }
                 }
                 tableMelds.push(newMeld);
@@ -4096,7 +4102,7 @@
             scoreEl.classList.remove('ready', 'record');
             if (miniScoreEl) miniScoreEl.classList.remove('ready', 'record');
 
-            const isSeriesRecord = isKatlamali && totalSeriesPoints >= 151;
+            const isSeriesRecord = isKatlamali && totalSeriesPoints >= 150;
             const isPairsRecord = isKatlamali && totalPairs >= 7;
 
             let seriesText = `Seri: ${totalMedianScore} (${totalSeriesPoints})`;
