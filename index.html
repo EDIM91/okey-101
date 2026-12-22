@@ -3,10 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>101 Okey Online (v31 - Tam Kurallar & Mesaj Pop-up)</title>
+    <title>101 Okey Online (v15 - Çift Okey Bitiş (-404) & Okey Sayı Ceza Kuralı)</title>
     <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
     <style>
-        * {
+        *, *::before, *::after {
             box-sizing: border-box;
             user-select: none;
             -webkit-user-select: none;
@@ -15,7 +15,7 @@
             padding: 0;
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
         }
-
+        
         html, body {
             background-color: #1b5e20;
             background-image: radial-gradient(#2e7d32 20%, #1b5e20 80%);
@@ -497,6 +497,9 @@
         .meld-group {
             display: inline-flex;
             align-items: center;
+            align-self: flex-start;
+            width: max-content;
+            max-width: 100%;
             gap: 1px;
             background: rgba(0, 0, 0, 0.34);
             padding: 1px 2px;
@@ -505,6 +508,19 @@
             position: relative;
             flex-wrap: wrap;
             transition: transform 0.12s, box-shadow 0.12s, border-color 0.12s;
+        }
+
+        .meld-group.pair-meld {
+            background: transparent;
+            border: none;
+            padding: 0;
+        }
+
+        .meld-pair-grid {
+            display: inline-flex;
+            flex-wrap: wrap;
+            gap: 3px 5px;
+            align-items: flex-start;
         }
 
         .meld-group.drag-over {
@@ -1106,6 +1122,45 @@
             color: #ffffff;
         }
 
+
+        .rack-score-msg-row {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            order: 2;
+            margin: 0 auto 2px auto;
+            position: relative;
+        }
+
+        .rack-score-msg-row .rack-mini-score {
+            margin: 0;
+        }
+
+        .rack-score-msg-row .btn-msg-trigger {
+            position: absolute;
+            right: 4px;
+            padding: 3px 10px;
+            font-size: 11px;
+            border-radius: 6px;
+        }
+
+        .rack-bottom-actions .baraj-pill {
+            background: #0277bd;
+            color: #ffffff;
+            border: 1px solid #81d4fa;
+            padding: 4.5px 10px;
+            border-radius: 6px;
+            font-size: 11px;
+            font-weight: 800;
+            white-space: nowrap;
+        }
+
+        .rack-bottom-actions .baraj-pill.opened {
+            background: #01579b;
+            border-color: #b3e5fc;
+        }
+
         .rack-bottom-actions {
             display: flex;
             justify-content: center;
@@ -1254,12 +1309,52 @@
             .corner-mini-box { min-width: 74px; max-width: 110px; height: 44px; padding: 2px 5px; }
             .corner-mini-box .discard-slot { width: 28px; height: 36px; }
             .table-wrapper { padding: 48px 6px 3px 6px; }
-            .melds-columns-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-            .rack-column-wrapper .center-table-hub { padding: 3px 4px !important; gap: 3px; }
-            .hub-center-group { gap: 5px; }
-            .hub-side-slot-box { padding: 2px 4px; gap: 3px; }
+            .melds-columns-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                grid-template-rows: repeat(2, minmax(0, 1fr));
+                height: 100%;
+                align-items: stretch;
+            }
+            .meld-player-col {
+                overflow: hidden;
+            }
+            .meld-player-col .meld-pair-grid {
+                display: grid;
+                grid-template-columns: repeat(2, max-content);
+                grid-auto-flow: column;
+                grid-template-rows: repeat(6, auto);
+                gap: 2px 4px;
+                align-items: start;
+                justify-content: start;
+            }
+            .meld-player-col .meld-group {
+                width: max-content;
+                max-width: 100%;
+                padding: 1px 2px;
+                gap: 1px;
+            }
+            .meld-player-col .meld-group.pair-meld {
+                background: transparent;
+                border: none;
+                padding: 0;
+                gap: 1px;
+                width: max-content;
+            }
+            .meld-player-col .meld-tile {
+                width: 13px;
+                height: 18px;
+                font-size: 7.5px;
+            }
+            .meld-player-col .meld-tile.fake-okey {
+                font-size: 4.5px;
+            }
+            .bottom-play-zone { padding: 0 4px 3px 4px; }
+            .rack-column-wrapper .center-table-hub { padding: 2.5px 4px !important; gap: 2px; min-width: 0; }
+            .hub-center-group { gap: 4px; min-width: 0; }
+            .hub-side-slot-box { padding: 2px 3px; gap: 2px; min-width: 0; }
             .rack-column-wrapper .center-table-hub .discard-slot,
-            .rack-column-wrapper .center-table-hub .deck-pile { width: 28px; height: 36px; font-size: 10.5px; }
+            .rack-column-wrapper .center-table-hub .deck-pile { width: 26px; height: 34px; font-size: 10px; }
+            .meld-player-col:empty { display: none; }
             .rack-column-wrapper .center-table-hub .area-label { font-size: 8.5px; }
             .rack-container { padding: 3px 2px; }
             .rack-row { gap: 1.5px; padding: 2px; }
@@ -1268,10 +1363,11 @@
         }
 
         @media screen and (orientation: landscape) and (max-height: 520px) {
-            .top-bar { flex-wrap: nowrap; padding: 2px 6px; gap: 4px; overflow-x: auto; }
-            .status-badges { flex-wrap: nowrap; font-size: 9.5px; gap: 3px; }
-            .btn-group { flex-wrap: nowrap; gap: 3px; }
-            .btn-group .btn, .score-badge { padding: 2px 5px; font-size: 9.5px; white-space: nowrap; }
+            .top-bar { flex-wrap: nowrap; padding: 2px 6px; gap: 4px; overflow-x: auto; scrollbar-width: none; justify-content: flex-start; }
+            .top-bar::-webkit-scrollbar { display: none; }
+            .status-badges { flex-wrap: nowrap; flex-shrink: 0; font-size: 9.5px; gap: 3px; }
+            .btn-group { flex-wrap: nowrap; flex-shrink: 0; gap: 3px; }
+            .btn-group .btn, .score-badge { padding: 2px 5px; font-size: 9.5px; white-space: nowrap; flex-shrink: 0; }
             .corner-mini-box { height: 40px; padding: 2px 5px; }
             .corner-mini-box .discard-slot { width: 26px; height: 33px; }
             .table-wrapper { padding: 43px 6px 2px 6px; }
@@ -1352,7 +1448,7 @@
                 <h4>3. 101 Cezaları (Cezalı Masa)</h4>
                 <ul>
                     <li><strong>Hatalı Açma:</strong> <strong>+101</strong> ceza puanı (taşlar ıstakaya döner).</li>
-                    <li><strong>Okey Atma:</strong> <strong>+101</strong> ceza puanı. Atılan Okey'i sonraki oyuncu <strong>alamaz</strong> (cezasız masada bile kuraldır).</li>
+                    <li><strong>Okey Atma:</strong> <strong>+101</strong> ceza puanı (oyun sürerken; bitiş hamlesinde ceza yazılmaz). Atılan Okey'i sonraki oyuncu <strong>alamaz</strong> (cezasız masada bile kuraldır).</li>
                     <li><strong>Sağdaki Oyuncunun Attığınız Taşla Açması:</strong> Puanla açarsa taşın <strong>10 katı</strong>, çift açarsa <strong>20 katı</strong> ceza size yazılır (ör. Kırmızı 9 → 90 veya 180).</li>
                     <li><strong>İşlenebilir Taş Atmak:</strong> Masadaki pere işleyen taşı atana <strong>+101</strong> ceza (eli açık olmasa bile).</li>
                     <li><strong>Okeyinizin Masadan Alınması:</strong> Perinizdeki Okey rakip tarafından gerçek taşıyla alınırsa size <strong>+101</strong> ceza (kendi Okey'inizi alırsanız ceza yok).</li>
@@ -1362,7 +1458,7 @@
                     <li><strong>Siler (-101):</strong> <strong>150+ puan</strong> veya <strong>7+ çift</strong> ile açana anında <strong>-101</strong> silinir.</li>
                     <li><strong>Bitme Ödülleri:</strong> Normal bitme <strong>-101</strong>, Okey atarak veya çift açıp ya da elden bitme <strong>-202</strong>, çift açıp Okey atarak veya elden Okey atarak bitme <strong>-404</strong>.</li>
                     <li><strong>El Sonu Cezaları:</strong> Açmayanlara <strong>+202</strong>; biten Okey attıysa veya çift açıp bittiyse açmayanlara <strong>+404</strong>; çift açıp Okey attıysa veya elden Okey atarak bittiyse açmayanlara <strong>+808</strong>. Elden normal bitmede diğer herkese <strong>+404</strong>.</li>
-                    <li><strong>Açanlar:</strong> Istakada kalan taş toplamı (çift açana <strong>2 katı</strong>). Istakada kalan her Okey <strong>+101</strong> (iki katına çıkmaz).</li>
+                    <li><strong>Açanlar:</strong> Istakada kalan taş toplamı (çift açana <strong>2 katı</strong>). Elde kalan Okey normal taş sayılır; çift açanda üzerindeki sayının <strong>2 katı</strong> yazılır.</li>
                 </ul>
             </div>
         </div>
@@ -1425,7 +1521,7 @@
                 <tbody id="scoreboard-body"></tbody>
             </table>
             <div style="font-size:11px; color:#b0bec5; text-align:center;">
-                Açmayan: 202 (Okey/Çift bitiş: 404, Çift+Okey: 808) • Açan: Kalan taş (Çift: 2x, Okey: +101) • Bitme: -101 / -202 / -404
+                Açmayan: 202 (Okey/Çift bitiş: 404, Çift+Okey: 808) • Açan: Kalan taş (Çift: 2x, Okey normal taş sayılır) • Bitme: -101 / -202 / -404
             </div>
             <div style="font-size:11px; color:#ffeb3b; font-weight:bold;">Ceza ve Puan Dökümü:</div>
             <div class="penalty-log-box" id="penalty-log-box">
@@ -1440,10 +1536,7 @@
 
     <div class="top-bar">
         <div class="status-badges">
-            <span><strong>101</strong> | <span id="status-text">Hazır</span></span>
             <span id="turn-badge" class="score-badge">Sıra: -</span>
-            <span id="threshold-badge" class="score-badge">Baraj: 34 (101) Seri | 5 Çift</span>
-            <span id="score-text" class="score-badge">Seri: 0 (0) | Çift: 0</span>
             <span id="open-status-badge" class="score-badge" style="display:none;">El Açıldı</span>
         </div>
         <div class="btn-group">
@@ -1469,13 +1562,7 @@
         </div>
     </div>
 
-    <!-- Masa Mesaj Önizleme Şeridi + Yanıp Sönen "Mesaj" Butonu -->
-    <div class="table-chat-bar">
-        <div class="table-chat-feed" id="table-chat-feed" onclick="toggleChatPopup(true)" title="Mesaj penceresini aç">
-            💬 <strong>Masa Notu:</strong> Henüz mesaj yok.
-        </div>
-        <button class="btn btn-msg-trigger" id="msg-popup-btn" onclick="toggleChatPopup(true)">💬 Mesaj</button>
-    </div>
+
 
     <div class="bottom-play-zone">
         <div class="rack-column-wrapper">
@@ -1507,12 +1594,16 @@
                 <button class="btn btn-open" id="dynamic-open-btn" onclick="openHandFromRack()">El Aç</button>
                 <button class="btn" id="indicator-open-btn" style="display:none; background:#8e24aa; color:#fff;" onclick="openIndicatorPair()">Gösterge Aç</button>
             </div>
-            <div class="rack-mini-score" id="rack-mini-score">Seri: 0 (0) | Çift: 0</div>
+            <div class="rack-score-msg-row">
+                <div class="rack-mini-score" id="rack-mini-score">Seri: 0 (0) | Çift: 0</div>
+                <button class="btn btn-msg-trigger" id="msg-popup-btn" onclick="toggleChatPopup(true)">💬 Mesaj</button>
+            </div>
             <div class="rack-container" id="rack-container">
                 <div class="rack-row" id="row-0"></div>
                 <div class="rack-row" id="row-1"></div>
             </div>
             <div class="rack-bottom-actions">
+                <span id="threshold-badge" class="baraj-pill">Baraj: 34 (101) Seri | 5 Çift</span>
                 <button class="btn" onclick="sortBySeries()">Seri Diz</button>
                 <button class="btn" onclick="sortByPairs()">Çift Diz</button>
             </div>
@@ -1961,6 +2052,7 @@
             penaltyScore = 0;
             tookFromLeftTile = null;
             hasDrawnThisTurn = true;
+            hostTurnHasDrawn = true;
 
             createRackSlots();
             rack.fill(null);
@@ -2090,8 +2182,10 @@
         }
 
         // --- HOST İŞLEM MOTORU ---
+        let hostTurnHasDrawn = false;
         function processDrawDeck(seatIdx, targetSlot = null) {
-            if (seatIdx !== currentTurnSeat || deck.length === 0) return;
+            if (seatIdx !== currentTurnSeat || hostTurnHasDrawn || deck.length === 0) return;
+            hostTurnHasDrawn = true;
             const drawn = deck.pop();
             players[seatIdx].tileCount += 1;
 
@@ -2106,17 +2200,36 @@
         }
 
         function processDrawLeft(seatIdx) {
-            if (seatIdx !== currentTurnSeat) return;
+            if (seatIdx !== currentTurnSeat || hostTurnHasDrawn) return;
             const leftSeat = (seatIdx - 1 + maxSeats) % maxSeats;
             const leftPile = players[leftSeat].discardPile;
             if (!leftPile || leftPile.length === 0) return;
 
-            const topTile = leftPile[leftPile.length - 1];
-            // Kural: Masa cezasız oynansa da atılan Okey'i sonraki oyuncu alamaz
-            if (topTile && isActualOkey(topTile)) return;
-
+            hostTurnHasDrawn = true;
             const drawn = leftPile.pop();
             players[seatIdx].tileCount += 1;
+
+            // Seçenek C: Yandan alınan taş işlekse veya Okey ise atanın 101 cezası geri alınıp sayı x 10 uygulanır
+            if (lastDiscardInfo && lastDiscardInfo.tile && lastDiscardInfo.tile.id === drawn.id) {
+                const fromSeat = lastDiscardInfo.fromSeat;
+                if (lastDiscardInfo.wasOkey) {
+                    const okeyNum = okeyTile?.number || 0;
+                    const okeyPen = okeyNum * 10;
+                    if (isCezali && players[fromSeat]) {
+                        applyPenalty(fromSeat, -101, "", true);
+                        applyPenalty(fromSeat, okeyPen, `Atılan Okey ${players[seatIdx].name} tarafından alındı (${okeyNum}×10)`, true);
+                    }
+                    lastDiscardInfo = null;
+                } else if (lastDiscardInfo.wasPlayable) {
+                    const tileNum = drawn.isFakeOkey ? (okeyTile?.number || 0) : drawn.number;
+                    const sidePen = tileNum * 10;
+                    if (isCezali && players[fromSeat]) {
+                        applyPenalty(fromSeat, -101, "", true);
+                        applyPenalty(fromSeat, sidePen, `İşlek ${tileNum} taşı ${players[seatIdx].name} tarafından alındı (${tileNum}×10)`, true);
+                    }
+                    lastDiscardInfo = null;
+                }
+            }
 
             if (seatIdx === mySeatIndex) {
                 tookFromLeftTile = drawn;
@@ -2131,7 +2244,7 @@
         }
 
         function processOpenHand(seatIdx, newMelds, modeUsed, totalVal, tileCountAfter, usedLeftTileId = null) {
-            if (seatIdx !== currentTurnSeat) return;
+            if (seatIdx !== currentTurnSeat || !hostTurnHasDrawn) return;
             const p = players[seatIdx];
             if (!p || !Array.isArray(newMelds) || !newMelds.length) return;
             const wasAlreadyOpened = p.opened;
@@ -2211,7 +2324,7 @@
         }
 
         function processLayOff(seatIdx, meldId, newMeldTiles, stoleOkey, tileCountAfter) {
-            if (seatIdx !== currentTurnSeat) return;
+            if (seatIdx !== currentTurnSeat || !hostTurnHasDrawn) return;
             const meld = tableMelds.find(m => m.id === meldId);
             if (!meld) return;
 
@@ -2241,7 +2354,7 @@
         }
 
         function processPairLayOff(seatIdx, meldId, addedTiles, tileCountAfter) {
-            if (seatIdx !== currentTurnSeat || !Array.isArray(addedTiles)) return;
+            if (seatIdx !== currentTurnSeat || !hostTurnHasDrawn || !Array.isArray(addedTiles)) return;
             const meld = tableMelds.find(m => m && m.id === meldId && m.type === 'pair');
             const owner = meld ? players[meld.ownerSeat] : null;
             const p = players[seatIdx];
@@ -2258,11 +2371,36 @@
                 tiles: addedTiles
             });
             p.tileCount = tileCountAfter;
+            if (tileCountAfter === 0 && p.opened) {
+                const openedMeldsCount = tableMelds.filter(m => m.ownerSeat === seatIdx).length;
+                const otherOpened = players.some(pl => pl.seatIndex !== seatIdx && pl.opened);
+                const isElden = !otherOpened && openedMeldsCount > 0;
+                const finishedWithOkeyPair = addedTiles.some(t => isActualOkey(t));
+                let bonus = -101;
+                let label = "Elini bitirdi (-101)!";
+                if ((isElden || p.openedByPairs) && finishedWithOkeyPair) {
+                    bonus = -404;
+                    label = isElden ? "Elden Okey işleyerek bitirdi (-404)!" : "Çift açıp Okey işleyerek bitirdi (-404)!";
+                } else if (finishedWithOkeyPair || isElden || p.openedByPairs) {
+                    bonus = -202;
+                    label = finishedWithOkeyPair ? "Okey işleyerek bitirdi (-202)!" : (isElden ? "Elden bitirdi (-202)!" : "Çift açıp bitirdi (-202)!");
+                }
+                applyPenalty(seatIdx, bonus, label, false);
+                currentTurnSeat = seatIdx;
+                hasDrawnThisTurn = false;
+                hostTurnHasDrawn = false;
+                triggerRoundEndPenalties(seatIdx, `${p.name} ELİ BİTİRDİ!`, p.name, {
+                    isElden,
+                    winnerOpenedPairs: p.openedByPairs,
+                    finishedWithOkey: finishedWithOkeyPair
+                });
+                return;
+            }
             broadcastGameState(`${p.name}, ${targetOwner.name} adlı oyuncunun çift alanına çift işledi.`);
         }
 
         function processDiscard(seatIdx, discardedTile, tileCountAfter, remainingSum, failedSideOpen) {
-            if (seatIdx !== currentTurnSeat) return;
+            if (seatIdx !== currentTurnSeat || !hostTurnHasDrawn) return;
             const p = players[seatIdx];
             lastDiscardInfo = null;
 
@@ -2274,6 +2412,7 @@
                 applyPenalty(seatIdx, 101, "Yandan taş alıp açamadı, geri bıraktı (+101)", true);
                 currentTurnSeat = (currentTurnSeat + 1) % maxSeats;
                 hasDrawnThisTurn = false;
+                hostTurnHasDrawn = false;
                 tookFromLeftTile = null;
                 turnLayOffCounts = {};
                 broadcastGameState(`${p.name}, yandan taş alıp açamadı (+101 ceza). Sıra ${players[currentTurnSeat]?.name || ''}'de.`);
@@ -2287,7 +2426,8 @@
             p.tileCount = tileCountAfter;
 
             // El bitti mi?
-            if (tileCountAfter === 0 && p.opened) {
+            const didFinishHand = (tileCountAfter === 0 && p.opened);
+            if (didFinishHand) {
                 const openedMeldsCount = tableMelds.filter(m => m.ownerSeat === seatIdx).length;
                 const otherOpened = players.some(pl => pl.seatIndex !== seatIdx && pl.opened);
                 const isElden = !otherOpened && openedMeldsCount > 0;
@@ -2312,10 +2452,10 @@
                 return;
             }
 
-            // Kural: Okey atma (101 ceza) ve İşlenebilir taş atma (101 ceza - eli açmamış olsa bile)
-            if (wasOkey) {
+            // Kural: Okey atma (101 ceza - bitiş hamlesinde yazılmaz) ve İşlenebilir taş atma (101 ceza - eli açmamış olsa bile)
+            if (!didFinishHand && wasOkey) {
                 applyPenalty(seatIdx, 101, "Okey taşı attı (+101)", true);
-            } else if (wasPlayable) {
+            } else if (!didFinishHand && wasPlayable) {
                 applyPenalty(seatIdx, 101, "Masaya işlenebilir taş attı (+101)", true);
             }
 
@@ -2343,6 +2483,7 @@
 
             currentTurnSeat = (currentTurnSeat + 1) % maxSeats;
             turnLayOffCounts = {};
+            hostTurnHasDrawn = false;
             if (currentTurnSeat === mySeatIndex) {
                 hasDrawnThisTurn = false;
                 tookFromLeftTile = null;
@@ -2376,20 +2517,24 @@
                 return 202;
             }
 
-            // Açanlar: Kalan taş toplamı (çift açana 2 katı). Istakada kalan her Okey +101 (iki katına çıkmaz).
+            // Açanlar: Elde kalan Okey normal taş sayılır (okeyin kendi sayı değeri), çift açana tüm kalan taşlar 2 katı (okeyin üzerindeki sayı x 2).
             let regularSum = 0;
-            let okeyBonus = 0;
+            const okeyNum = okeyTile?.number || 0;
             myTiles.forEach(t => {
                 if (isActualOkey(t)) {
-                    okeyBonus += 101;
+                    regularSum += okeyNum;
                 } else if (t.isFakeOkey && okeyTile) {
                     regularSum += okeyTile.number;
                 } else {
                     regularSum += t.number;
                 }
             });
-            const doubledRegular = openedByPairs ? (regularSum * 2) : regularSum;
-            return doubledRegular + okeyBonus;
+            if (openedByPairs) {
+                const doubled = regularSum * 2;
+                const over100Bonus = doubled > 100 ? 101 : 0;
+                return doubled + over100Bonus;
+            }
+            return regularSum;
         }
 
         function triggerRoundEndPenalties(winnerSeatIdx, bannerToast, winnerLabel, finishCtx = null) {
@@ -2555,8 +2700,9 @@
             updateThresholdBadge();
             updateOpenStatusBadge();
             updateIndicatorBonusBtn();
-            if (okeyTile) {
-                document.getElementById('status-text').innerText = `Okey: ${getColorName(okeyTile.color)} ${okeyTile.number}`;
+            const statusEl = document.getElementById('status-text');
+            if (okeyTile && statusEl) {
+                statusEl.innerText = `Okey: ${getColorName(okeyTile.color)} ${okeyTile.number}`;
             }
         }
 
@@ -2611,7 +2757,7 @@
                 if (leftPile.length > 0) {
                     const topLeft = leftPile[leftPile.length - 1];
                     leftSlot.appendChild(createTileElement(topLeft, -1));
-                    if (isMyTurn() && !hasDrawnThisTurn && !isActualOkey(topLeft)) {
+                    if (isMyTurn() && !hasDrawnThisTurn) {
                         leftSlot.classList.add('can-take-side');
                         if (leftZone) leftZone.classList.add('can-take-left');
                     }
@@ -2626,8 +2772,8 @@
         function updateTurnUI() {
             const badge = document.getElementById('turn-badge');
             if (players.length <= 1) {
-                badge.innerText = "Pratik Modu";
-                badge.classList.remove('turn-active');
+                badge.innerText = hasDrawnThisTurn ? "Pratik (Taş At)" : "Pratik (Taş Çek)";
+                badge.classList.toggle('turn-active', hasDrawnThisTurn);
                 return;
             }
             const activePlayer = players[currentTurnSeat];
@@ -2654,11 +2800,6 @@
             const leftPile = players[leftSeat]?.discardPile || [];
             if (leftPile.length === 0) {
                 showToast("Sol tarafında çekilecek taş yok.");
-                return;
-            }
-            const topLeftTile = leftPile[leftPile.length - 1];
-            if (topLeftTile && isActualOkey(topLeftTile)) {
-                showToast("Atılan Okey yerden alınamaz!");
                 return;
             }
 
@@ -3096,23 +3237,28 @@
                 const seatMelds = tableMelds.filter(m => m.ownerSeat === s);
                 const seriesMelds = seatMelds.filter(m => m.type !== 'pair');
                 const pairMelds = seatMelds.filter(m => m.type === 'pair');
-                const appendMeldList = (list) => {
+                const appendMeldList = (list, targetContainer = col) => {
                     list.forEach(meld => {
                         const grp = document.createElement('div');
-                        grp.className = 'meld-group';
+                        grp.className = meld.type === 'pair' ? 'meld-group pair-meld' : 'meld-group';
                         grp.dataset.meldId = meld.id;
                         meld.tiles.forEach(t => grp.appendChild(createMeldTileElement(t)));
-                        col.appendChild(grp);
+                        targetContainer.appendChild(grp);
                     });
                 };
-                appendMeldList(seriesMelds);
+                appendMeldList(seriesMelds, col);
                 if (seriesMelds.length > 0 && pairMelds.length > 0) {
                     const spacer = document.createElement('div');
                     spacer.className = 'meld-type-spacer';
                     spacer.style.cssText = 'flex-basis:100%;height:8px;min-width:12px;';
                     col.appendChild(spacer);
                 }
-                appendMeldList(pairMelds);
+                if (pairMelds.length > 0) {
+                    const pairGrid = document.createElement('div');
+                    pairGrid.className = 'meld-pair-grid';
+                    appendMeldList(pairMelds, pairGrid);
+                    col.appendChild(pairGrid);
+                }
                 grid.appendChild(col);
             }
             board.appendChild(grid);
@@ -3130,7 +3276,7 @@
                 showToast("Sıra sende değil!");
                 return;
             }
-            if (netMode !== 'solo' && hasDrawnThisTurn) {
+            if (hasDrawnThisTurn) {
                 showToast("Bu tur zaten taş çektin! Şimdi bir taş atmalısın.");
                 return;
             }
@@ -3320,6 +3466,8 @@
                 if (netMode === 'solo') {
                     if (slot !== null) drawTileToTarget(slot);
                     else drawTileToFirstAvailable();
+                    hasDrawnThisTurn = true;
+                    updateTurnUI();
                 } else if (netMode === 'host') {
                     processDrawDeck(mySeatIndex, slot);
                 } else if (netMode === 'client' && hostConn) {
@@ -3420,7 +3568,7 @@
                 showToast("El açmak için sıranın sende olması gerekir!");
                 return;
             }
-            if (netMode !== 'solo' && !hasDrawnThisTurn) {
+            if (!hasDrawnThisTurn) {
                 showToast("Önce yerden veya yandan taş çekmelisin!");
                 return;
             }
@@ -3470,8 +3618,9 @@
 
             if (hasPlayerOpened && modeUsed === 'pair') {
                 const pairOwner = players.find(p => p && p.openedByPairs);
-                const targetMeld = pairOwner && tableMelds.find(m => m && m.type === 'pair' && m.ownerSeat === pairOwner.seatIndex);
-                if (!targetMeld) {
+                const targetMeld = (pairOwner && tableMelds.find(m => m && m.type === 'pair' && m.ownerSeat === pairOwner.seatIndex))
+                    || tableMelds.find(m => m && m.type === 'pair');
+                if (!targetMeld && netMode !== 'solo') {
                     showToast("Çift işlemek için çift açan oyuncunun çift alanı bulunamadı.");
                     return;
                 }
@@ -3497,7 +3646,20 @@
                     });
                     renderMeldsBoard();
                     renderRack();
-                    showToast("Çiftler, çift açan oyuncunun alanına işlendi.");
+                    if (pairTileCountAfter === 0 && hasPlayerOpened) {
+                        hasDrawnThisTurn = false;
+                        updateTurnUI();
+                        const finishedWithOkeyPair = addedTiles.some(t => isActualOkey(t));
+                        const winPts = finishedWithOkeyPair ? -404 : -202;
+                        const winMsg = finishedWithOkeyPair
+                            ? "Çift açıp Okey işleyerek bitirdi (-404)!"
+                            : "Çift açıp tüm taşları işleyerek bitirdi (-202)!";
+                        reportPenalty(winPts, winMsg, false);
+                        showToast("TEBRİKLER! Çiftlerini tamamlayıp elini bitirdin!");
+                        openScoreboard("Sen (Pratik)");
+                    } else {
+                        showToast("Çiftler, çift açan oyuncunun alanına işlendi.");
+                    }
                 } else if (netMode === 'host') {
                     processPairLayOff(mySeatIndex, targetMeld.id, addedTiles, pairTileCountAfter);
                     renderRack();
@@ -3545,12 +3707,14 @@
                 createdMelds.forEach(m => tableMelds.push(m));
                 if (modeUsed === 'pair') {
                     openedByPairs = true;
+                    if (players[0]) { players[0].opened = true; players[0].openedByPairs = true; }
                     if (!wasAlreadyOpened) {
                         lastOpenerText = ` (Sen: ${totalVal} Çift)`;
                         if (isKatlamali) currentMinPairsThreshold = Math.max(currentMinPairsThreshold, totalVal + 1);
                         if (totalVal >= 7) reportPenalty(-101, "7+ Çift Siler Ödülü (-101)", false);
                     }
                 } else {
+                    if (players[0]) players[0].opened = true;
                     if (!wasAlreadyOpened) {
                         lastOpenerText = ` (Sen: ${Math.floor(totalVal / 3)} (${totalVal}))`;
                         if (isKatlamali) currentMinSeriesThreshold = Math.max(currentMinSeriesThreshold, totalVal + 1);
@@ -3585,7 +3749,7 @@
                 showToast("Sıra sende değil!");
                 return;
             }
-            if (netMode !== 'solo' && !hasDrawnThisTurn) {
+            if (!hasDrawnThisTurn) {
                 showToast("Önce taş çekmelisin!");
                 return;
             }
@@ -3668,10 +3832,12 @@
                     hasPlayerOpened = true;
                     if (modeUsed === 'pair') {
                         openedByPairs = true;
+                        if (players[0]) { players[0].opened = true; players[0].openedByPairs = true; }
                         lastOpenerText = ` (Sen: ${totalVal} Çift)`;
                         if (isKatlamali) currentMinPairsThreshold = totalVal + 1;
                         if (totalVal >= 7) reportPenalty(-101, "7+ Çift Siler Ödülü (-101)", false);
                     } else {
+                        if (players[0]) players[0].opened = true;
                         lastOpenerText = ` (Sen: ${Math.floor(totalVal / 3)} (${totalVal}))`;
                         if (isKatlamali) currentMinSeriesThreshold = totalVal + 1;
                         if (totalVal >= 150) reportPenalty(-101, `${totalVal} Seri Siler Ödülü (-101)`, false);
@@ -3693,12 +3859,12 @@
 
         function layOffPairBlockToMeld(meldId) {
             if (selectedBlockIds.length < 2 || !isMyTurn()) return;
-            if (netMode !== 'solo' && !hasDrawnThisTurn) {
+            if (!hasDrawnThisTurn) {
                 showToast("Önce taş çekmelisin!");
                 return;
             }
             const meld = tableMelds.find(m => m && m.id === meldId && m.type === 'pair');
-            if (!meld || !players[meld.ownerSeat]?.openedByPairs) {
+            if (!meld || (!players[meld.ownerSeat]?.openedByPairs && netMode !== 'solo')) {
                 showToast("Çiftleri yalnızca çift açan oyuncunun çift alanına işleyebilirsin.");
                 return;
             }
@@ -3733,7 +3899,20 @@
                 });
                 renderMeldsBoard();
                 renderRack();
-                showToast("Çiftler, çift açan oyuncunun alanına işlendi.");
+                if (tileCountAfter === 0 && hasPlayerOpened) {
+                    hasDrawnThisTurn = false;
+                    updateTurnUI();
+                    const finishedWithOkeyPair = addedTiles.some(t => isActualOkey(t));
+                    const winPts = finishedWithOkeyPair ? -404 : -202;
+                    const winMsg = finishedWithOkeyPair
+                        ? "Çift açıp Okey işleyerek bitirdi (-404)!"
+                        : "Çift açıp tüm taşları işleyerek bitirdi (-202)!";
+                    reportPenalty(winPts, winMsg, false);
+                    showToast("TEBRİKLER! Çiftlerini tamamlayıp elini bitirdin!");
+                    openScoreboard("Sen (Pratik)");
+                } else {
+                    showToast("Çiftler, çift açan oyuncunun alanına işlendi.");
+                }
             } else if (netMode === 'host') {
                 processPairLayOff(mySeatIndex, meldId, addedTiles, tileCountAfter);
                 renderRack();
@@ -3750,6 +3929,10 @@
 
             if (!isMyTurn()) {
                 showToast("Sıra sende değil!");
+                return;
+            }
+            if (!hasDrawnThisTurn) {
+                showToast("İşlek taş işlemek için önce taş çekmelisin!");
                 return;
             }
             if (!hasPlayerOpened) {
@@ -4148,7 +4331,7 @@
 
             const scoreEl = document.getElementById('score-text');
             const miniScoreEl = document.getElementById('rack-mini-score');
-            scoreEl.classList.remove('ready', 'record');
+            if (scoreEl) scoreEl.classList.remove('ready', 'record');
             if (miniScoreEl) miniScoreEl.classList.remove('ready', 'record');
 
             // Siler (-101): Her zaman açıktır (150+ puan veya 7+ çift)
@@ -4160,25 +4343,22 @@
 
             if (isSeriesRecord && isPairsRecord) {
                 const txt = `${seriesText} | ${pairsText} | SİLER (-101)!`;
-                scoreEl.innerText = txt;
-                scoreEl.classList.add('record');
+                if (scoreEl) { scoreEl.innerText = txt; scoreEl.classList.add('record'); }
                 if (miniScoreEl) { miniScoreEl.innerText = txt; miniScoreEl.classList.add('record'); }
             } else if (isSeriesRecord) {
                 const txt = `${seriesText} [SİLER -101!] | ${pairsText}`;
-                scoreEl.innerText = txt;
-                scoreEl.classList.add('record');
+                if (scoreEl) { scoreEl.innerText = txt; scoreEl.classList.add('record'); }
                 if (miniScoreEl) { miniScoreEl.innerText = txt; miniScoreEl.classList.add('record'); }
             } else if (isPairsRecord) {
                 const txt = `${seriesText} | ${pairsText} [SİLER -101!]`;
-                scoreEl.innerText = txt;
-                scoreEl.classList.add('record');
+                if (scoreEl) { scoreEl.innerText = txt; scoreEl.classList.add('record'); }
                 if (miniScoreEl) { miniScoreEl.innerText = txt; miniScoreEl.classList.add('record'); }
             } else {
                 const txt = `${seriesText} | ${pairsText}`;
-                scoreEl.innerText = txt;
+                if (scoreEl) scoreEl.innerText = txt;
                 if (miniScoreEl) miniScoreEl.innerText = txt;
                 if (totalSeriesPoints >= currentMinSeriesThreshold || totalPairs >= currentMinPairsThreshold) {
-                    scoreEl.classList.add('ready');
+                    if (scoreEl) scoreEl.classList.add('ready');
                     if (miniScoreEl) miniScoreEl.classList.add('ready');
                 }
             }
@@ -4301,7 +4481,7 @@
                 return;
             }
 
-            if (netMode !== 'solo' && !hasDrawnThisTurn) {
+            if (!hasDrawnThisTurn) {
                 showToast("Taş atmak için önce yerden veya soldan taş çekmelisin.");
                 return;
             }
@@ -4334,21 +4514,49 @@
             const remainingSum = remainingTiles.reduce((acc, t) => acc + (isActualOkey(t) ? 101 : (t.isFakeOkey ? okeyTile.number : t.number)), 0);
 
             if (netMode === 'solo') {
+                hasDrawnThisTurn = false;
+                updateTurnUI();
                 const threwActualOkey = isActualOkey(discarded);
                 // Kural: Masadaki pere işlenebilir taş atan oyuncu 101 ceza alır (eli açmış olması gerekmez)
                 const wasPlayableOnTable = !threwActualOkey && isTilePlayableOnTable(discarded);
+                const didFinishHand = (remainingTiles.length === 0 && hasPlayerOpened);
                 const discardSlot = document.getElementById('discard-slot');
                 discardSlot.innerHTML = '';
                 discardSlot.appendChild(createTileElement(discarded, -1));
 
-                if (threwActualOkey) reportPenalty(101, "CEZA! Gerçek Okey taşını yere attın.", true);
-                else if (wasPlayableOnTable) reportPenalty(101, "CEZA! Masaya işlenebilecek işlek taşı yere attın.", true);
+                if (!didFinishHand && threwActualOkey) {
+                    reportPenalty(101, "CEZA! Gerçek Okey taşını yere attın.", true);
+                } else if (!didFinishHand && wasPlayableOnTable) {
+                    reportPenalty(101, "CEZA! Masaya işlenebilecek işlek taşı yere attın.", true);
+                }
 
-                if (remainingTiles.length === 0 && hasPlayerOpened) {
-                    const winPts = (threwActualOkey || openedByPairs) ? -202 : -101;
-                    reportPenalty(winPts, threwActualOkey ? "Okey atarak bitirdi (-202)!" : "Elini bitirdi (-101)!", false);
+                if (didFinishHand) {
+                    const isPairWin = openedByPairs;
+                    let winPts = -101;
+                    let winReason = "Normal bitirdi (-101)!";
+                    if (isPairWin && threwActualOkey) {
+                        winPts = -404;
+                        winReason = "Çift açıp Okey atarak bitirdi (-404)!";
+                    } else if (threwActualOkey || isPairWin) {
+                        winPts = -202;
+                        winReason = threwActualOkey ? "Okey atarak bitirdi (-202)!" : "Çift açıp bitirdi (-202)!";
+                    }
+                    reportPenalty(winPts, winReason, false);
                     showToast("TEBRİKLER! Elini bitirdin!");
                     openScoreboard("Sen (Pratik)");
+                } else if (deck.length === 0) {
+                    if (!hasPlayerOpened) {
+                        reportPenalty(202, "El açmadan deste bitti (+202)", false);
+                        showToast("Ortada taş bitti! El açmadığın için +202 ceza.");
+                        openScoreboard("Deste Bitti");
+                    } else {
+                        const remPen = calculateMyRemainingPenalty(null);
+                        if (remPen > 0) {
+                            reportPenalty(remPen, `Deste bitti, kalan taş cezası (+${remPen})`, false);
+                        }
+                        showToast(`Ortada taş bitti! Kalan taş cezası: +${remPen}`);
+                        openScoreboard("Deste Bitti");
+                    }
                 }
             } else if (netMode === 'host') {
                 hasDrawnThisTurn = false;
