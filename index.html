@@ -1139,12 +1139,36 @@
             margin: 0;
         }
 
-        .rack-score-msg-row .btn-msg-trigger {
+.rack-action-btns {
             position: absolute;
             right: 4px;
-            padding: 3px 10px;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .rack-score-msg-row .btn-notif-trigger {
+            position: static;
+            padding: 3px 8px;
             font-size: 11px;
             border-radius: 6px;
+            background: #263238;
+            color: #ffe082;
+            border: 1px solid #607d8b;
+        }
+
+        .rack-score-msg-row .btn-msg-trigger {
+            position: static;
+            padding: 3px 9px;
+            font-size: 11px;
+            border-radius: 6px;
+        }
+
+        .btn-notif-trigger.has-unread {
+            background: #37474f;
+            color: #fff59d;
+            border-color: #ffca28;
+            animation: unreadMsgBlink 0.85s infinite;
         }
 
         .rack-bottom-actions .baraj-pill {
@@ -1424,6 +1448,22 @@
         </div>
     </div>
 
+    <!-- Bildirim Geçmişi Pop-up Penceresi -->
+    <div class="chat-popup-backdrop" id="notif-popup-modal" onclick="if (event.target === this) toggleNotifPopup(false)">
+        <div class="chat-popup-card">
+            <div class="chat-popup-header">
+                <h3>🔔 Uyarı & Bildirim Geçmişi</h3>
+                <div style="display:flex; gap:4px;">
+                    <button class="btn" style="background:#455a64; color:#fff; padding:3px 7px; font-size:10.5px;" onclick="clearToastHistory()">Temizle</button>
+                    <button class="btn" style="background:#c62828; color:#fff; padding:3px 8px; font-size:11px;" onclick="toggleNotifPopup(false)">✕</button>
+                </div>
+            </div>
+            <div class="chat-popup-messages" id="notif-popup-messages">
+                <div style="color:#90a4ae; text-align:center; margin-top:45px;">Henüz bildirim yok.</div>
+            </div>
+        </div>
+    </div>
+
     <!-- 101 Okey Tam Kurallar & Cezalar Modalı -->
     <div class="modal-backdrop" id="rules-modal" style="display:none;" onclick="if (event.target === this) toggleRulesModal(false)">
         <div class="modal-card" style="max-width:480px;">
@@ -1598,7 +1638,10 @@
             </div>
             <div class="rack-score-msg-row">
                 <div class="rack-mini-score" id="rack-mini-score">Seri: 0 (0) | Çift: 0</div>
-                <button class="btn btn-msg-trigger" id="msg-popup-btn" onclick="toggleChatPopup(true)">💬 Mesaj</button>
+                <div class="rack-action-btns">
+                    <button class="btn btn-notif-trigger" id="notif-popup-btn" onclick="toggleNotifPopup(true)" title="Bildirim Geçmişi">🔔</button>
+                    <button class="btn btn-msg-trigger" id="msg-popup-btn" onclick="toggleChatPopup(true)">💬 Mesaj</button>
+                </div>
             </div>
             <div class="rack-container" id="rack-container">
                 <div class="rack-row" id="row-0"></div>
@@ -1914,6 +1957,14 @@
                 broadcastGameState();
             } else if (msg.type === 'ROUND_PENALTY_REPORT') {
                 receiveRoundPenaltyFromSeat(sender.seatIndex, msg.penalty);
+            } else if (msg.type === 'TABLE_NOTICE') {
+                if (msg.id && msg.id !== lastSeenTableNoticeId) {
+                    lastSeenTableNoticeId = msg.id;
+                    showToast(msg.text, msg.durationMs || 5000);
+                    Object.entries(clientConns).forEach(([pid, c]) => {
+                        if (pid !== conn.peer) c.send(msg);
+                    });
+                }
             } else if (msg.type === 'CHAT_MSG') {
                 const chatPayload = { type: 'CHAT_MSG', sender: sender.name, text: String(msg.text || '').slice(0, 110) };
                 appendTableChat(chatPayload.sender, chatPayload.text, false);
@@ -1926,6 +1977,14 @@
 
             if (msg.type === 'ERROR') {
                 showToast(msg.text);
+                return;
+            }
+
+            if (msg.type === 'TABLE_NOTICE') {
+                if (msg.id && msg.id !== lastSeenTableNoticeId) {
+                    lastSeenTableNoticeId = msg.id;
+                    showToast(msg.text, msg.durationMs || 5000);
+                }
                 return;
             }
 
@@ -2122,6 +2181,9 @@
                 hasDrawnThisTurn = false;
                 tookFromLeftTile = null;
                 turnLayOffCounts = {};
+                if (currentTurnSeat === mySeatIndex && (pub.players?.length || 0) > 1) {
+                    notifyMyTurn();
+                }
             }
             currentMinSeriesThreshold = pub.currentMinSeriesThreshold;
             currentMinPairsThreshold = pub.currentMinPairsThreshold;
@@ -2417,6 +2479,7 @@
                 hostTurnHasDrawn = false;
                 tookFromLeftTile = null;
                 turnLayOffCounts = {};
+                if (currentTurnSeat === mySeatIndex) notifyMyTurn();
                 broadcastGameState(`${p.name}, yandan taş alıp açamadı (+101 ceza). Sıra ${players[currentTurnSeat]?.name || ''}'de.`);
                 return;
             }
@@ -2489,6 +2552,7 @@
             if (currentTurnSeat === mySeatIndex) {
                 hasDrawnThisTurn = false;
                 tookFromLeftTile = null;
+                notifyMyTurn();
             }
             broadcastGameState();
         }
@@ -2532,9 +2596,7 @@
                 }
             });
             if (openedByPairs) {
-                const doubled = regularSum * 2;
-                const over100Bonus = doubled > 100 ? 101 : 0;
-                return doubled + over100Bonus;
+                return regularSum * 2;
             }
             return regularSum;
         }
@@ -2771,6 +2833,64 @@
             return netMode === 'solo' || currentTurnSeat === mySeatIndex;
         }
 
+        let sharedTurnAudioCtx = null;
+        function unlockTurnAudio() {
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return;
+                if (!sharedTurnAudioCtx || sharedTurnAudioCtx.state === 'closed') {
+                    sharedTurnAudioCtx = new AudioCtx();
+                }
+                if (sharedTurnAudioCtx.state === 'suspended') {
+                    sharedTurnAudioCtx.resume().catch(() => {});
+                }
+            } catch (e) {}
+        }
+        ['pointerdown', 'touchstart', 'keydown'].forEach(evt => {
+            window.addEventListener(evt, unlockTurnAudio, { passive: true });
+        });
+
+        let lastTurnBeepAt = 0;
+        function notifyMyTurn() {
+            const now = Date.now();
+            if (now - lastTurnBeepAt < 1200) return;
+            lastTurnBeepAt = now;
+
+            if (navigator.vibrate) {
+                try { navigator.vibrate([180, 80, 180]); } catch (e) {}
+            }
+
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return;
+                if (!sharedTurnAudioCtx || sharedTurnAudioCtx.state === 'closed') {
+                    sharedTurnAudioCtx = new AudioCtx();
+                }
+                const ctx = sharedTurnAudioCtx;
+                const triggerChime = () => {
+                    const playTone = (freq, startOffset, duration) => {
+                        const osc = ctx.createOscillator();
+                        const gain = ctx.createGain();
+                        osc.type = 'sine';
+                        osc.frequency.value = freq;
+                        gain.gain.setValueAtTime(0.18, ctx.currentTime + startOffset);
+                        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + startOffset + duration);
+                        osc.connect(gain);
+                        gain.connect(ctx.destination);
+                        osc.start(ctx.currentTime + startOffset);
+                        osc.stop(ctx.currentTime + startOffset + duration);
+                    };
+                    playTone(740, 0, 0.14);
+                    playTone(988, 0.16, 0.24);
+                };
+                if (ctx.state === 'suspended') {
+                    ctx.resume().then(triggerChime).catch(() => {});
+                } else {
+                    triggerChime();
+                }
+            } catch (e) {}
+        }
+
         function updateTurnUI() {
             const badge = document.getElementById('turn-badge');
             if (players.length <= 1) {
@@ -2866,12 +2986,94 @@
             if (netMode === 'host') broadcastGameState();
         }
 
-        function showToast(msg) {
+        let lastSeenTableNoticeId = null;
+
+        function pushTableNotice(text, options = {}) {
+            const { broadcast = false, durationMs = 5000, toastLocal = true } = options;
+            const noticeId = `${Date.now()}-${mySeatIndex}-${Math.random().toString(36).slice(2, 6)}`;
+            lastSeenTableNoticeId = noticeId;
+
+            if (toastLocal) {
+                showToast(text, durationMs);
+            }
+
+            if (broadcast && netMode !== 'solo') {
+                const payload = { type: 'TABLE_NOTICE', id: noticeId, text, fromSeat: mySeatIndex, durationMs };
+                if (netMode === 'host') {
+                    Object.values(clientConns).forEach(c => c.send(payload));
+                } else if (netMode === 'client' && hostConn) {
+                    hostConn.send(payload);
+                }
+            }
+        }
+
+        let toastHistory = [];
+        let isNotifPopupOpen = false;
+        let unreadToastCount = 0;
+
+        function renderNotifPopupMessages() {
+            const listEl = document.getElementById('notif-popup-messages');
+            if (!listEl) return;
+            if (toastHistory.length === 0) {
+                listEl.innerHTML = '<div style="color:#90a4ae; text-align:center; margin-top:45px;">Henüz bildirim yok.</div>';
+                return;
+            }
+            listEl.innerHTML = toastHistory.map(item => {
+                const safeText = item.text.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                return `<div class="chat-msg-item"><div class="chat-msg-meta">${item.time}</div><div>${safeText}</div></div>`;
+            }).join('');
+            listEl.scrollTop = listEl.scrollHeight;
+        }
+
+        function updateNotifBtnBadge() {
+            const btn = document.getElementById('notif-popup-btn');
+            if (!btn) return;
+            if (!isNotifPopupOpen && unreadToastCount > 0) {
+                btn.classList.add('has-unread');
+                btn.innerText = `🔔 ${unreadToastCount}`;
+            } else {
+                btn.classList.remove('has-unread');
+                btn.innerText = '🔔';
+            }
+        }
+
+        function toggleNotifPopup(show) {
+            isNotifPopupOpen = Boolean(show);
+            const modal = document.getElementById('notif-popup-modal');
+            if (modal) modal.style.display = isNotifPopupOpen ? 'flex' : 'none';
+            if (isNotifPopupOpen) {
+                unreadToastCount = 0;
+                updateNotifBtnBadge();
+                renderNotifPopupMessages();
+            }
+        }
+
+        function clearToastHistory() {
+            toastHistory = [];
+            unreadToastCount = 0;
+            updateNotifBtnBadge();
+            renderNotifPopupMessages();
+        }
+
+        function showToast(msg, durationMs = 5000) {
             const el = document.getElementById('toast-msg');
-            el.innerText = msg;
-            el.style.display = 'block';
-            if (toastTimer) clearTimeout(toastTimer);
-            toastTimer = setTimeout(() => { el.style.display = 'none'; }, 3200);
+            if (el) {
+                el.innerText = msg;
+                el.style.display = 'block';
+                if (toastTimer) clearTimeout(toastTimer);
+                toastTimer = setTimeout(() => { el.style.display = 'none'; }, durationMs);
+            }
+
+            const now = new Date();
+            const timeStr = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+            const last = toastHistory[toastHistory.length - 1];
+            if (!last || last.text !== msg || last.time !== timeStr) {
+                toastHistory.push({ text: msg, time: timeStr });
+                if (toastHistory.length > 50) toastHistory.shift();
+                if (!isNotifPopupOpen) unreadToastCount++;
+                updateNotifBtnBadge();
+                if (isNotifPopupOpen) renderNotifPopupMessages();
+            }
         }
 
         function resetDragState() {
@@ -3058,7 +3260,8 @@
             if (matchIdx === -1) return;
             indicatorBonusClaimed = true;
             updateIndicatorBonusBtn();
-            showToast(`Gösterge eşi (${getColorName(indicatorTile.color)} ${indicatorTile.number}) gösterildi! Çiftlerde Okey yerine geçebilir.`);
+            const myName = players[mySeatIndex]?.name || getPlayerNameInput();
+            pushTableNotice(`${myName}, gösterge eşini (${getColorName(indicatorTile.color)} ${indicatorTile.number}) gösterdi! Çiftlerde Okey yerine geçebilir.`, { broadcast: true, durationMs: 5500 });
         }
 
         function createTileElement(tile, slotIndex) {
@@ -3946,6 +4149,44 @@
             if (!meld) return;
 
             if (meld.type === 'pair') {
+                if (!isActualOkey(tile) && Array.isArray(meld.tiles)) {
+                    const effIncoming = getEffectiveTile(tile);
+                    const okeyIdx = meld.tiles.findIndex(t => isActualOkey(t));
+                    const otherIdx = okeyIdx === 0 ? 1 : 0;
+                    const otherTile = meld.tiles[otherIdx];
+
+                    if (okeyIdx !== -1 && otherTile) {
+                        const effOther = getEffectiveTile(otherTile);
+                        const matchesPair = !effOther.isOkey &&
+                            effOther.color === effIncoming.color &&
+                            effOther.number === effIncoming.number;
+
+                        if (matchesPair) {
+                            const stolenOkey = meld.tiles[okeyIdx];
+                            const newMeldTiles = meld.tiles.slice();
+                            newMeldTiles[okeyIdx] = tile;
+
+                            tile.isFaceDown = false;
+                            rack[srcIdx] = stolenOkey;
+                            markNewlyDrawn(stolenOkey);
+                            const tileCountAfter = rack.filter(t => t !== null).length;
+
+                            if (netMode === 'solo') {
+                                meld.tiles = newMeldTiles;
+                                renderMeldsBoard();
+                                renderRack();
+                                showToast("Çift perdeki Okey yerine gerçek taş işlendi! Okey taşını eline aldın.");
+                            } else if (netMode === 'host') {
+                                processLayOff(mySeatIndex, meldId, newMeldTiles, true, tileCountAfter);
+                                renderRack();
+                            } else if (netMode === 'client' && hostConn) {
+                                hostConn.send({ type: 'ACTION_LAY_OFF', meldId, newMeldTiles, stoleOkey: true, tileCountAfter });
+                                renderRack();
+                            }
+                            return;
+                        }
+                    }
+                }
                 showToast("Çiftlerin üzerine tekil işlek taş atılamaz.");
                 return;
             }
