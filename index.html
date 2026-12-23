@@ -2517,11 +2517,13 @@
                 return;
             }
 
-            // Kural: Okey atma (101 ceza - bitiş hamlesinde yazılmaz) ve İşlenebilir taş atma (101 ceza - eli açmamış olsa bile)
-            if (!didFinishHand && wasOkey) {
-                applyPenalty(seatIdx, 101, "Okey taşı attı (+101)", true);
-            } else if (!didFinishHand && wasPlayable) {
-                applyPenalty(seatIdx, 101, "Masaya işlenebilir taş attı (+101)", true);
+            // Bitiş hamlesinde (didFinishHand) okey veya işlek taş cezası yazılmaz
+            if (!didFinishHand) {
+                if (wasOkey) {
+                    applyPenalty(seatIdx, 101, "Okey taşı attı (+101)", true);
+                } else if (wasPlayable) {
+                    applyPenalty(seatIdx, 101, "Masaya işlenebilecek işlek taşı yere attı.", true);
+                }
             }
 
             // Deste bittiyse (Boş El)
@@ -2750,6 +2752,153 @@
             updateResponsiveLayoutMetrics();
             fitPcMeldTiles();
         });
+
+                window.__mabedLab = {
+            ensureMultiForLeftTest: function() {
+                if (!Array.isArray(players) || players.length <= 1) {
+                    const me = players && players[0] ? players[0] : { seatIndex: 0, peerId: "local", name: "1.koltuk", tileCount: 21, opened: false, openedByPairs: false, discardPile: [], roundDelta: 0, totalScore: 0 };
+                    players = [
+                        me,
+                        { seatIndex: 1, peerId: "lab-bot", name: "2.koltuk", tileCount: 21, opened: false, openedByPairs: false, discardPile: [], roundDelta: 0, totalScore: 0 }
+                    ];
+                    maxSeats = 2;
+                    mySeatIndex = 1;
+                    currentTurnSeat = 1;
+                    hasDrawnThisTurn = false;
+                    hostTurnHasDrawn = false;
+                }
+                const leftSeat = (mySeatIndex - 1 + maxSeats) % maxSeats;
+                if (!players[leftSeat].discardPile) players[leftSeat].discardPile = [];
+                return leftSeat;
+            },
+            makeTile: function(color, number, isFakeOkey) {
+                return {
+                    id: "lab_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 6),
+                    color: color || "red",
+                    number: number || 7,
+                    isFakeOkey: !!isFakeOkey,
+                    isFaceDown: false
+                };
+            },
+            putInRack: function(tile) {
+                if (!Array.isArray(rack)) return -1;
+                const emptyIdx = rack.findIndex(x => x === null);
+                if (emptyIdx >= 0) { rack[emptyIdx] = tile; return emptyIdx; }
+                rack[rack.length - 1] = tile;
+                return rack.length - 1;
+            },
+            putLeftTile: function() {
+                const leftSeat = this.ensureMultiForLeftTest();
+                const t = this.makeTile("blue", 7, false);
+                players[leftSeat].discardPile.push(t);
+                lastDiscardInfo = { tile: t, fromSeat: leftSeat, wasPlayable: false, wasOkey: false };
+                hasDrawnThisTurn = false;
+                hostTurnHasDrawn = false;
+                currentTurnSeat = mySeatIndex;
+                renderAllTable();
+                return "Sol yuvaya (" + players[leftSeat].name + ") Mavi 7 kondu. Tikla veya Soldan Al de.";
+            },
+            takeLeftTile: function() {
+                const leftSeat = this.ensureMultiForLeftTest();
+                const leftPile = players[leftSeat].discardPile || [];
+                if (leftPile.length === 0) return "Sol yuvada tas yok.";
+                const drawn = leftPile.pop();
+                tookFromLeftTile = drawn;
+                hasDrawnThisTurn = true;
+                hostTurnHasDrawn = true;
+                currentTurnSeat = mySeatIndex;
+                if (players[mySeatIndex]) players[mySeatIndex].tileCount = rack.filter(x => x !== null).length + 1;
+                placeDrawnTileInRack(drawn, null);
+                updateTurnUI();
+                renderAllTable();
+                return "Soldan " + drawn.color + " " + drawn.number + " alindi (tookFromLeftTile aktif).";
+            },
+            putPlayableInRack: function() {
+                const t = this.makeTile("black", 5, false);
+                const slot = this.putInRack(t);
+                renderAllTable();
+                return "Istakaya Siyah 5 kondu (slot " + slot + ").";
+            },
+            putOkeyInRack: function() {
+                const col = (okeyTile && okeyTile.color) ? okeyTile.color : "red";
+                const num = (okeyTile && okeyTile.number) ? okeyTile.number : 8;
+                const t = this.makeTile(col, num, false);
+                const slot = this.putInRack(t);
+                renderAllTable();
+                return "Istakaya Okey (" + col + " " + num + ") kondu (slot " + slot + ").";
+            },
+            putOkeyMeld: function() {
+                const owner = (players && players[mySeatIndex]) ? players[mySeatIndex] : { seatIndex: 0, name: "1.koltuk" };
+                const col = (okeyTile && okeyTile.color) ? okeyTile.color : "red";
+                const num = (okeyTile && okeyTile.number) ? okeyTile.number : 8;
+                tableMelds.push({
+                    id: "meld_lab_" + Date.now().toString(36),
+                    ownerSeat: owner.seatIndex,
+                    ownerName: owner.name,
+                    type: "run",
+                    tiles: [
+                        this.makeTile("red", 10, false),
+                        this.makeTile("red", 11, false),
+                        this.makeTile(col, num, false)
+                    ]
+                });
+                renderAllTable();
+                return "Masaya Okeyli per (10-11-Okey) eklendi.";
+            },
+            prepare101: function() {
+                if (!Array.isArray(rack)) return "Istaka bulunamadi.";
+                rack.fill(null);
+                selectedBlockIds = [];
+                lastTileTap = { index: null, time: 0 };
+                if (typeof hideFlipMenu === "function") hideFlipMenu();
+                const blocks = [
+                    [this.makeTile("red", 11, false), this.makeTile("red", 12, false), this.makeTile("red", 13, false)],
+                    [this.makeTile("blue", 11, false), this.makeTile("blue", 12, false), this.makeTile("blue", 13, false)],
+                    [this.makeTile("black", 11, false), this.makeTile("black", 12, false), this.makeTile("black", 13, false)]
+                ];
+                const starts = [0, 4, 8];
+                blocks.forEach((grp, idx) => {
+                    const s = starts[idx];
+                    rack[s] = grp[0]; rack[s + 1] = grp[1]; rack[s + 2] = grp[2];
+                });
+                const fillerSpecs = [
+                    ["yellow", 2], ["yellow", 4], ["yellow", 6], ["yellow", 9],
+                    ["red", 2], ["red", 5], ["red", 8],
+                    ["blue", 3], ["blue", 6], ["blue", 9],
+                    ["black", 2], ["black", 7], ["black", 10]
+                ];
+                const fillerSlots = [12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24];
+                for (let i = 0; i < 13; i++) rack[fillerSlots[i]] = this.makeTile(fillerSpecs[i][0], fillerSpecs[i][1], false);
+                hasDrawnThisTurn = true;
+                hostTurnHasDrawn = true;
+                if (Array.isArray(players) && players[mySeatIndex]) players[mySeatIndex].tileCount = rack.filter(t => t !== null).length;
+                if (typeof updateTurnUI === "function") updateTurnUI();
+                renderAllTable();
+                return "Istaka temizlendi; 3 seri (108 puan) + 13 yedek = 22 tas yerlesti.";
+            },
+            runLeftNoOpenDiscard: function() {
+                const leftSeat = this.ensureMultiForLeftTest();
+                const t = this.makeTile("yellow", 6, false);
+                players[leftSeat].discardPile.push(t);
+                tookFromLeftTile = t;
+                hasPlayerOpened = false;
+                if (players[mySeatIndex]) players[mySeatIndex].opened = false;
+                currentTurnSeat = mySeatIndex;
+                hasDrawnThisTurn = true;
+                hostTurnHasDrawn = true;
+                const remCount = rack.filter(x => x !== null).length;
+                processDiscard(mySeatIndex, t, remCount, 120, true);
+                return "Gercek akis: Yandan alip acamadan atma (+101) calisti.";
+            },
+            penalty: function(pts, msg, isPen) {
+                if (typeof reportPenalty === "function") { reportPenalty(pts, msg, isPen); return true; }
+                if (!Array.isArray(players) || players.length === 0) return false;
+                applyPenalty(mySeatIndex, pts, msg, isPen);
+                renderAllTable();
+                return true;
+            },
+            openBoard: function() { openScoreboard(); }
+        };
 
         function renderAllTable() {
             updateResponsiveLayoutMetrics();
@@ -3055,6 +3204,34 @@
             renderNotifPopupMessages();
         }
 
+        function getSeatDisplayName(seatIdx, fallbackInput = true) {
+    const idx = (typeof seatIdx === "number" && seatIdx >= 0)
+        ? seatIdx
+        : (typeof mySeatIndex === "number" && mySeatIndex >= 0 ? mySeatIndex : -1);
+    const rawName = (idx >= 0 && typeof players !== "undefined" && players && players[idx])
+        ? String(players[idx].name || "").trim()
+        : "";
+    if (rawName) return rawName;
+    if (idx >= 0) return (idx + 1) + ".koltuk";
+    const inputName = (fallbackInput && typeof getPlayerNameInput === "function")
+        ? String(getPlayerNameInput() || "").trim()
+        : "";
+    return inputName || "1.koltuk";
+}
+
+        function isImportantGameAlert(msg) {
+            if (!msg) return false;
+            const s = String(msg).toLocaleLowerCase('tr-TR');
+            if (s.includes('pratik masası başlatıldı') || s.includes('tek kişilik pratik')) return false;
+            return (
+                s.includes('ceza') ||
+                s.includes('+101') || s.includes('+202') || s.includes('+404') || s.includes('+808') ||
+                s.includes('siler') || s.includes('gösterge') || s.includes('okey aldı') ||
+                s.includes('okey taşı attı') || s.includes('işlenebilir taş') ||
+                s.includes('×10') || s.includes('x10') || s.includes('×20') || s.includes('x20')
+            );
+        }
+
         function showToast(msg, durationMs = 5000) {
             const el = document.getElementById('toast-msg');
             if (el) {
@@ -3063,6 +3240,8 @@
                 if (toastTimer) clearTimeout(toastTimer);
                 toastTimer = setTimeout(() => { el.style.display = 'none'; }, durationMs);
             }
+
+            if (!isImportantGameAlert(msg)) return;
 
             const now = new Date();
             const timeStr = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
@@ -4768,10 +4947,10 @@
                 discardSlot.appendChild(createTileElement(discarded, -1));
 
                 if (!didFinishHand && threwActualOkey) {
-                    reportPenalty(101, "CEZA! Gerçek Okey taşını yere attın.", true);
-                } else if (!didFinishHand && wasPlayableOnTable) {
-                    reportPenalty(101, "CEZA! Masaya işlenebilecek işlek taşı yere attın.", true);
-                }
+                    const _who = getSeatDisplayName(mySeatIndex, true); if (typeof didFinishHand === "undefined" || !didFinishHand) { reportPenalty(101, `${_who}: Gerçek Okey taşını yere attı.`, true);
+                 }} else if (!didFinishHand && wasPlayableOnTable) {
+                    const _who = getSeatDisplayName(mySeatIndex, true); if (typeof didFinishHand === "undefined" || !didFinishHand) { reportPenalty(101, `${_who}: Masaya işlenebilecek işlek taşı yere attı.`, true);
+                 }}
 
                 if (didFinishHand) {
                     const isPairWin = openedByPairs;
@@ -5325,6 +5504,82 @@
 
         if (typeof createRackSlots === 'function') createRackSlots();
     </script>
+
+
+
+
+
+<!-- MABED_V15_LAB_LINK_START -->
+<div id="mabedLabPanel" style="position:fixed;right:12px;bottom:12px;z-index:99999;background:#11161b;color:#f1f5f9;border:1px solid #475569;border-radius:10px;padding:10px;width:304px;font:12px/1.35 system-ui,sans-serif;box-shadow:0 12px 30px rgba(0,0,0,.5);display:none;">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+    <strong id="mabedLabTitle">Lab</strong>
+    <button id="mabedLabClose" type="button" style="background:#334155;color:#fff;border:0;border-radius:6px;padding:2px 8px;cursor:pointer;">X</button>
+  </div>
+  <div id="mabedLabSceneGrid" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+    <button type="button" data-lab="putLeftTile" style="padding:6px;border:0;border-radius:6px;background:#2563eb;color:#fff;cursor:pointer;">Sol Yuvaya Tas</button>
+    <button type="button" data-lab="takeLeftTile" style="padding:6px;border:0;border-radius:6px;background:#0284c7;color:#fff;cursor:pointer;">Soldan Tas Al</button>
+    <button type="button" data-lab="putPlayableInRack" style="padding:6px;border:0;border-radius:6px;background:#d97706;color:#fff;cursor:pointer;">Islek Tas</button>
+    <button type="button" data-lab="putOkeyInRack" style="padding:6px;border:0;border-radius:6px;background:#dc2626;color:#fff;cursor:pointer;">Okey Koy</button>
+    <button type="button" data-lab="putOkeyMeld" style="grid-column:1 / -1;padding:6px;border:0;border-radius:6px;background:#7c3aed;color:#fff;cursor:pointer;">Okeyli Per Kur</button>
+    <button type="button" data-lab="prepare101" style="grid-column:1 / -1;padding:6px;border:0;border-radius:6px;background:#059669;color:#fff;cursor:pointer;">101 Seri Ac Hazirla</button>
+    <button type="button" data-lab="runLeftNoOpenDiscard" style="grid-column:1 / -1;padding:6px;border:0;border-radius:6px;background:#b91c1c;color:#fff;cursor:pointer;">Soldan Al -> Acamadan At (+101)</button>
+  </div>
+  <div id="mabedLabTestGrid" style="display:none;grid-template-columns:1fr 1fr;gap:6px;">
+    <button type="button" data-lab="pen101" style="padding:6px;border:0;border-radius:6px;background:#dc2626;color:#fff;cursor:pointer;">Ceza (+101)</button>
+    <button type="button" data-lab="win101" style="padding:6px;border:0;border-radius:6px;background:#059669;color:#fff;cursor:pointer;">Bitir (-101)</button>
+    <button type="button" data-lab="win202" style="padding:6px;border:0;border-radius:6px;background:#0d9488;color:#fff;cursor:pointer;">Okey Bitir (-202)</button>
+    <button type="button" data-lab="openBoard" style="padding:6px;border:0;border-radius:6px;background:#334155;color:#fff;cursor:pointer;">Skor / Dokum</button>
+  </div>
+  <div id="mabedLabLog" style="margin-top:8px;padding:6px;background:#090d10;border-radius:6px;color:#7dd3fc;max-height:92px;overflow:auto;white-space:pre-wrap;">URL parametresiyle aktif.</div>
+</div>
+<script>
+(function(){
+  const hideSolo = () => {
+    document.querySelectorAll("button,a").forEach(el => {
+      const h = (el.getAttribute("onclick") || "") + (el.dataset.action || "");
+      const txt = (el.textContent || "").toLowerCase();
+      if ((h.includes("startSoloPractice") || txt.includes("pratik")) && !el.closest("#mabedLabPanel")) {
+        el.style.display = "none";
+      }
+    });
+  };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", hideSolo);
+  else hideSolo();
+
+  const q = new URLSearchParams(location.search).get("lab");
+  const m = (location.hash || "").match(/lab=(scene|test|1)/i);
+  const raw = (q || (m ? m[1] : "") || "").toLowerCase();
+  const mode = raw === "test" ? "test" : ((raw === "scene" || raw === "1") ? "scene" : null);
+  const panel = document.getElementById("mabedLabPanel");
+  if (!mode || !panel || !window.__mabedLab) return;
+
+  const isScene = mode === "scene";
+  document.getElementById("mabedLabTitle").textContent = isScene ? "Sahne Kurucu" : "Kural Test";
+  document.getElementById("mabedLabSceneGrid").style.display = isScene ? "grid" : "none";
+  document.getElementById("mabedLabTestGrid").style.display = isScene ? "none" : "grid";
+  panel.style.display = "block";
+  document.getElementById("mabedLabClose").onclick = () => { panel.style.display = "none"; };
+
+  panel.addEventListener("click", (e) => {
+    const act = e.target && e.target.getAttribute("data-lab");
+    if (!act) return;
+    const lab = window.__mabedLab;
+    const out = (msg) => { const el = document.getElementById("mabedLabLog"); if (el) el.textContent = msg; };
+    if (act === "putLeftTile") out(lab.putLeftTile());
+    else if (act === "takeLeftTile") out(lab.takeLeftTile());
+    else if (act === "putPlayableInRack") out(lab.putPlayableInRack());
+    else if (act === "putOkeyInRack") out(lab.putOkeyInRack());
+    else if (act === "putOkeyMeld") out(lab.putOkeyMeld());
+    else if (act === "prepare101") out(lab.prepare101());
+    else if (act === "runLeftNoOpenDiscard") out(lab.runLeftNoOpenDiscard());
+    else if (act === "pen101") { lab.penalty(101, "Test ceza (+101)", true); out("+101 yazildi."); }
+    else if (act === "win101") { lab.penalty(-101, "Test bitis (-101)", false); out("-101 yazildi."); }
+    else if (act === "win202") { lab.penalty(-202, "Test okey bitis (-202)", false); out("-202 yazildi."); }
+    else if (act === "openBoard") { lab.openBoard(); out("Tabela acildi."); }
+  });
+})();
+</script>
+<!-- MABED_V15_LAB_LINK_END -->
 </body>
 </html>
 
