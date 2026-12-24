@@ -1509,10 +1509,10 @@
     <!-- Online Oda Lobisi -->
     <div class="modal-backdrop" id="lobby-modal">
         <div class="modal-card">
-            <div style="display:flex;justify-content:space-between;align-items:center;"><h2>101 Okey — Online Masa (3 veya 4 Kişi)</h2><button class="btn" style="background:#c62828;color:#fff;padding:4px 10px;" onclick="toggleLobbyModal(false)">✕ Kapat</button></div>
+            <div style="display:flex;justify-content:space-between;align-items:center;"><h2>Mabed - 101 Okey</h2><button class="btn" style="background:#c62828;color:#fff;padding:4px 10px;" onclick="toggleLobbyModal(false)">✕ Kapat</button></div>
 
             <div class="modal-row">
-                <input type="text" id="player-name-input" class="modal-input" placeholder="Adın (örn. Adem)" maxlength="14">
+                <input type="text" id="player-name-input" class="modal-input" placeholder=" ( Adını yaz ) " maxlength="14">
                 <select id="seat-count-select" class="modal-input" style="max-width:125px;">
                     <option value="3">3 Kişilik Masa</option>
                     <option value="4" selected>4 Kişilik Masa</option>
@@ -1542,7 +1542,7 @@
             </div>
 
             <div id="lobby-status-text" style="font-size:11.5px; color:#ffd54f; text-align:center;">
-                Sıfır kurulum: Tarayıcıdan doğrudan P2P bağlantı. 3 kişilik masada 4. koltuk boş bırakılır.
+                Adam olan giremez. Gey lere özel
             </div>
         </div>
     </div>
@@ -1788,15 +1788,36 @@
             showToast("Tek kişilik pratik masası başlatıldı.");
         }
 
-        function createOnlineRoom() {
-            cleanupPeer();
+function createOnlineRoom() {
+            if (typeof cleanupPeer === 'function') cleanupPeer();
             netMode = 'host';
-            maxSeats = parseInt(document.getElementById('seat-count-select').value, 10) || 4;
-            mySeatIndex = 0;
-            roomCode = generateRoomCode();
-            const hostName = getPlayerNameInput();
 
-            document.getElementById('lobby-status-text').innerText = "Oda oluşturuluyor...";
+            const sel = document.getElementById('seat-count-select');
+            const modeMap = {
+                '1p_3b': { mode: '1p_3b', seats: 4, bots: 3 },
+                '2p_2b': { mode: '2p_2b', seats: 4, bots: 2 },
+                '3p_1b': { mode: '3p_1b', seats: 4, bots: 1 },
+                '3p_0b': { mode: '3p_0b', seats: 3, bots: 0 },
+                '4p_0b': { mode: '4p_0b', seats: 4, bots: 0 }
+            };
+            const rawVal = sel ? sel.value : '4p_0b';
+            const opt = sel?.selectedOptions?.[0];
+            const picked = modeMap[rawVal] || {
+                mode: rawVal,
+                seats: Number(opt?.dataset?.seats || parseInt(rawVal, 10) || 4),
+                bots: Number(opt?.dataset?.bots || 0)
+            };
+
+            maxSeats = picked.seats;
+            window.__botCfg = { mode: picked.mode, seats: picked.seats, bots: picked.bots };
+
+            mySeatIndex = 0;
+            roomCode = (typeof generateRoomCode === 'function') ? generateRoomCode() : '';
+            const hostName = (typeof getPlayerNameInput === 'function') ? getPlayerNameInput() : 'Ev Sahibi';
+
+            const statusEl = document.getElementById('lobby-status-text');
+            if (statusEl) statusEl.innerText = 'Oda oluşturuluyor...';
+
             peer = new Peer(ROOM_PREFIX + roomCode, {
                 config: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }] }
             });
@@ -1806,6 +1827,8 @@
                     seatIndex: 0,
                     peerId: peer.id,
                     name: hostName,
+                    isBot: false,
+                    hand: [],
                     tileCount: 0,
                     opened: false,
                     openedByPairs: false,
@@ -1813,33 +1836,41 @@
                     roundDelta: 0,
                     totalScore: 0
                 }];
-                document.getElementById('room-info-panel').style.display = 'flex';
-                document.getElementById('display-room-code').innerText = roomCode;
-                document.getElementById('lobby-status-text').innerText = `${maxSeats} kişilik oda hazır. Arkadaşların katılabilir.`;
-                updateLobbyUI();
+                const infoPanel = document.getElementById('room-info-panel');
+                if (infoPanel) infoPanel.style.display = 'flex';
+                const codeEl = document.getElementById('display-room-code');
+                if (codeEl) codeEl.innerText = roomCode;
+                if (statusEl) {
+                    const botNote = picked.bots > 0 ? ` (${picked.bots} botlu)` : '';
+                    statusEl.innerText = `${maxSeats} kişilik oda hazır${botNote}. Arkadaşların katılabilir.`;
+                }
+                if (typeof updateLobbyUI === 'function') updateLobbyUI();
+                if (typeof broadcastLobbyState === 'function') broadcastLobbyState();
             });
 
             peer.on('connection', (conn) => {
                 conn.on('data', (msg) => handleHostReceivedMessage(conn, msg));
                 conn.on('close', () => {
-                    const leftPlayer = players.find(p => p.peerId === conn.peer);
+                    const leftPlayer = Array.isArray(players) ? players.find(p => p && p.peerId === conn.peer) : null;
                     if (leftPlayer) {
-                        showToast(`${leftPlayer.name} odadan ayrıldı.`);
-                        players = players.filter(p => p.peerId !== conn.peer);
+                        if (typeof showToast === 'function') showToast(`${leftPlayer.name} odadan ayrıldı.`);
+                        players = players.filter(p => p && p.peerId !== conn.peer);
+                        players.sort((a, b) => (a.seatIndex || 0) - (b.seatIndex || 0));
                         players.forEach((p, idx) => { p.seatIndex = idx; });
-                        delete clientConns[conn.peer];
-                        updateLobbyUI();
-                        broadcastLobbyState();
+                        if (typeof clientConns === 'object' && clientConns) delete clientConns[conn.peer];
+                        if (typeof updateLobbyUI === 'function') updateLobbyUI();
+                        if (typeof broadcastLobbyState === 'function') broadcastLobbyState();
                     }
                 });
             });
 
-            peer.on('call', (call) => handleIncomingVoiceCall(call));
+            peer.on('call', (call) => {
+                if (typeof handleIncomingVoiceCall === 'function') handleIncomingVoiceCall(call);
+            });
             peer.on('error', (err) => {
-                document.getElementById('lobby-status-text').innerText = "Bağlantı hatası: " + err.type;
+                if (statusEl) statusEl.innerText = 'Bağlantı hatası: ' + err.type;
             });
         }
-
         function joinOnlineRoom() {
             const code = (document.getElementById('join-code-input').value || '').trim().toUpperCase();
             if (code.length < 4) {
@@ -1874,57 +1905,154 @@
             });
         }
 
-        function updateLobbyUI() {
+function updateLobbyUI() {
             const listEl = document.getElementById('lobby-players-list');
+            if (!listEl) return;
             listEl.innerHTML = '';
-            for (let i = 0; i < maxSeats; i++) {
-                const p = players[i];
+
+            const cfg = (typeof window !== 'undefined' && window.__botCfg) ? window.__botCfg : null;
+            const seatLimit = (typeof maxSeats === 'number' && maxSeats > 0) ? maxSeats : 4;
+            const safePlayers = Array.isArray(players) ? players : [];
+
+            if (netMode === 'host' && cfg && cfg.bots > 0) {
+                const mySeat = (typeof mySeatIndex === 'number') ? mySeatIndex : 0;
+                safePlayers.forEach((p, idx) => {
+                    if (!p) return;
+                    if (typeof p.seatIndex !== 'number') p.seatIndex = idx;
+                    if (p.seatIndex === mySeat) p.isBot = false;
+                });
+
+                const humansCount = safePlayers.filter(p => p && !p.isBot).length;
+                const maxAllowedBots = Math.max(0, Math.min(cfg.bots, seatLimit - humansCount));
+                let botCount = safePlayers.filter(p => p && p.isBot).length;
+
+                while (safePlayers.length < seatLimit && botCount < maxAllowedBots) {
+                    const used = new Set(safePlayers.map(p => p.seatIndex));
+                    let s = 0;
+                    while (used.has(s)) s++;
+                    safePlayers.push({
+                        seatIndex: s,
+                        peerId: 'bot-' + s,
+                        name: 'Bot ' + (botCount + 1),
+                        isBot: true,
+                        hand: [],
+                        tileCount: 21,
+                        opened: false,
+                        openedByPairs: false,
+                        discardPile: [],
+                        roundDelta: 0,
+                        totalScore: 0
+                    });
+                    botCount++;
+                }
+                safePlayers.sort((a, b) => (a.seatIndex || 0) - (b.seatIndex || 0));
+                safePlayers.forEach((p, idx) => { p.seatIndex = idx; });
+            }
+
+            for (let i = 0; i < seatLimit; i++) {
+                const p = safePlayers.find(pl => pl && pl.seatIndex === i) || safePlayers[i];
                 const row = document.createElement('div');
                 row.className = 'lobby-seat';
-                row.innerHTML = `<span>${i + 1}. Koltuk: <strong>${p ? p.name : 'Bekleniyor...'}</strong></span><span>${p ? 'Hazır ✓' : 'Boş'}</span>`;
+                const isBot = !!(p && p.isBot);
+                const statusText = !p ? 'Boş' : (isBot ? 'Bot ✓' : 'Hazır ✓');
+                const nameText = p ? (p.name || (isBot ? `Bot ${i + 1}` : `Oyuncu ${i + 1}`)) : 'Bekleniyor...';
+                row.innerHTML = `<span>${i + 1}. Koltuk: <strong>${nameText}</strong></span><span>${statusText}</span>`;
                 listEl.appendChild(row);
             }
 
             const startBtn = document.getElementById('start-online-btn');
+            if (!startBtn) return;
+
+            const filledCount = Math.min(safePlayers.length, seatLimit);
+            const botTotal = safePlayers.filter(p => p && p.isBot).length;
+
             if (netMode === 'host') {
-                const ready = players.length === maxSeats;
+                const ready = safePlayers.length === seatLimit;
                 startBtn.disabled = !ready;
+                const modeNote = botTotal > 0 ? ` (${botTotal} Bot)` : '';
                 startBtn.innerText = ready
-                    ? `Oyunu Başlat (${maxSeats} Kişi Hazır)`
-                    : `Oyuncular Bekleniyor (${players.length}/${maxSeats})...`;
+                    ? `Oyunu Başlat (${seatLimit} Kişi Hazır${modeNote})`
+                    : `Oyuncular Bekleniyor (${filledCount}/${seatLimit})...`;
             } else {
                 startBtn.disabled = true;
-                startBtn.innerText = `Oda Kurucusunun Başlatması Bekleniyor (${players.length}/${maxSeats})...`;
+                startBtn.innerText = `Oda Kurucusunun Başlatması Bekleniyor (${filledCount}/${seatLimit})...`;
             }
         }
-
-        function broadcastLobbyState() {
+function broadcastLobbyState() {
             if (netMode !== 'host') return;
+            const cfg = (typeof window !== 'undefined' && window.__botCfg) ? window.__botCfg : null;
+            const safePlayers = Array.isArray(players) ? players : [];
             const payload = {
                 type: 'LOBBY_STATE',
                 roomCode,
                 maxSeats,
+                botMode: cfg?.mode || '4p_0b',
+                desiredBots: Number(cfg?.bots) || 0,
                 isKatlamali,
                 isCezali,
-                players: players.map(p => ({ seatIndex: p.seatIndex, peerId: p.peerId, name: p.name, totalScore: p.totalScore }))
+                players: safePlayers.map((p, idx) => ({
+                    seatIndex: (typeof p?.seatIndex === 'number') ? p.seatIndex : idx,
+                    peerId: p?.peerId || '',
+                    name: p?.name || `Oyuncu ${idx + 1}`,
+                    isBot: !!p?.isBot,
+                    totalScore: Number(p?.totalScore) || 0
+                }))
             };
-            Object.values(clientConns).forEach(c => c.send(payload));
+            if (typeof clientConns === 'object' && clientConns) {
+                Object.values(clientConns).forEach(c => {
+                    if (!c || typeof c.send !== 'function') return;
+                    try { c.send(payload); } catch (_) {}
+                });
+            }
         }
-
-        function handleHostReceivedMessage(conn, msg) {
-            if (!msg || !msg.type) return;
+function handleHostReceivedMessage(conn, msg) {
+            if (!msg || !msg.type || !conn) return;
 
             if (msg.type === 'JOIN') {
-                if (players.length >= maxSeats) {
-                    conn.send({ type: 'ERROR', text: 'Oda dolu!' });
+                if (!Array.isArray(players)) players = [];
+                if (typeof clientConns !== 'object' || !clientConns) clientConns = {};
+
+                const existing = players.find(p => p && p.peerId === conn.peer);
+                if (existing) {
+                    existing.isBot = false;
+                    existing.name = msg.name || existing.name;
+                    clientConns[conn.peer] = conn;
+                    if (typeof updateLobbyUI === 'function') updateLobbyUI();
+                    if (typeof broadcastLobbyState === 'function') broadcastLobbyState();
                     return;
                 }
-                const seatIdx = players.length;
+
+                const cfg = (typeof window !== 'undefined' && window.__botCfg) ? window.__botCfg : null;
+                const limit = (cfg && typeof cfg.seats === 'number' && cfg.seats > 0)
+                    ? Math.max(maxSeats || 0, cfg.seats)
+                    : maxSeats;
+
+                if (players.length >= limit) {
+                    let botIdx = -1;
+                    for (let i = players.length - 1; i >= 0; i--) {
+                        if (players[i] && players[i].isBot) {
+                            botIdx = i;
+                            break;
+                        }
+                    }
+                    if (botIdx !== -1) {
+                        players.splice(botIdx, 1);
+                    } else {
+                        try {
+                            conn.send({ type: 'ERROR', text: 'Oda dolu!' });
+                        } catch (_) {}
+                        return;
+                    }
+                }
+
                 clientConns[conn.peer] = conn;
+                const seatIdx = players.length;
                 players.push({
                     seatIndex: seatIdx,
                     peerId: conn.peer,
                     name: msg.name || `Oyuncu ${seatIdx + 1}`,
+                    isBot: false,
+                    hand: [],
                     tileCount: 0,
                     opened: false,
                     openedByPairs: false,
@@ -1932,13 +2060,17 @@
                     roundDelta: 0,
                     totalScore: 0
                 });
-                updateLobbyUI();
-                broadcastLobbyState();
+
+                players.sort((a, b) => (a.seatIndex || 0) - (b.seatIndex || 0));
+                players.forEach((p, idx) => { p.seatIndex = idx; });
+
+                if (typeof updateLobbyUI === 'function') updateLobbyUI();
+                if (typeof broadcastLobbyState === 'function') broadcastLobbyState();
                 return;
             }
 
-            const sender = players.find(p => p.peerId === conn.peer);
-            if (!sender) return;
+            const sender = Array.isArray(players) ? players.find(p => p && p.peerId === conn.peer) : null;
+            if (!sender || sender.isBot) return;
 
             if (msg.type === 'ACTION_DRAW_DECK') {
                 processDrawDeck(sender.seatIndex, msg.targetSlot ?? null);
@@ -1960,18 +2092,23 @@
             } else if (msg.type === 'TABLE_NOTICE') {
                 if (msg.id && msg.id !== lastSeenTableNoticeId) {
                     lastSeenTableNoticeId = msg.id;
-                    showToast(msg.text, msg.durationMs || 5000);
+                    if (typeof showToast === 'function') showToast(msg.text, msg.durationMs || 5000);
                     Object.entries(clientConns).forEach(([pid, c]) => {
-                        if (pid !== conn.peer) c.send(msg);
+                        if (pid !== conn.peer && c && typeof c.send === 'function') {
+                            try { c.send(msg); } catch (_) {}
+                        }
                     });
                 }
             } else if (msg.type === 'CHAT_MSG') {
                 const chatPayload = { type: 'CHAT_MSG', sender: sender.name, text: String(msg.text || '').slice(0, 110) };
-                appendTableChat(chatPayload.sender, chatPayload.text, false);
-                Object.values(clientConns).forEach(c => c.send(chatPayload));
+                if (typeof appendTableChat === 'function') appendTableChat(chatPayload.sender, chatPayload.text, false);
+                Object.values(clientConns).forEach(c => {
+                    if (c && typeof c.send === 'function') {
+                        try { c.send(chatPayload); } catch (_) {}
+                    }
+                });
             }
         }
-
         function handleClientReceivedMessage(msg) {
             if (!msg || !msg.type) return;
 
@@ -2070,15 +2207,62 @@
             }
         }
 
-        function hostStartOnlineHand() {
-            if (netMode !== 'host' || players.length !== maxSeats) return;
-            toggleLobbyModal(false);
-            closeScoreboard();
+function hostStartOnlineHand() {
+            const cfg = (typeof window !== 'undefined' && window.__botCfg) ? window.__botCfg : null;
+            const targetSeats = (cfg && typeof cfg.seats === 'number' && cfg.seats > 0)
+                ? cfg.seats
+                : maxSeats;
+
+            if (netMode !== 'host') return;
+            if (!Array.isArray(players) || players.length === 0) return;
+
+            if (players.length < targetSeats && cfg && cfg.bots > 0) {
+                const mySeat = (typeof mySeatIndex === 'number') ? mySeatIndex : 0;
+                players.forEach((p, idx) => {
+                    if (!p) return;
+                    if (typeof p.seatIndex !== 'number') p.seatIndex = idx;
+                    if (p.seatIndex === mySeat) p.isBot = false;
+                });
+
+                let botCount = players.filter(p => p && p.isBot).length;
+                const humansCount = players.filter(p => p && !p.isBot).length;
+                const maxAllowedBots = Math.max(0, Math.min(cfg.bots, targetSeats - humansCount));
+
+                while (players.length < targetSeats && botCount < maxAllowedBots) {
+                    const used = new Set(players.map(p => p.seatIndex));
+                    let s = 0;
+                    while (used.has(s)) s++;
+                    players.push({
+                        seatIndex: s,
+                        peerId: 'bot-' + s,
+                        name: 'Bot ' + (botCount + 1),
+                        isBot: true,
+                        tileCount: 21,
+                        hand: [],
+                        opened: false,
+                        openedByPairs: false,
+                        discardPile: [],
+                        roundDelta: 0,
+                        totalScore: 0
+                    });
+                    botCount++;
+                }
+                players.sort((a, b) => (a.seatIndex || 0) - (b.seatIndex || 0));
+                players.forEach((p, idx) => { p.seatIndex = idx; });
+            }
+
+            if (players.length !== targetSeats) return;
+            maxSeats = targetSeats;
+
+            if (typeof toggleLobbyModal === 'function') toggleLobbyModal(false);
+            if (typeof closeScoreboard === 'function') closeScoreboard();
 
             buildDeck();
             do {
                 indicatorTile = deck.pop();
-            } while (indicatorTile.isFakeOkey);
+            } while (indicatorTile && indicatorTile.isFakeOkey);
+
+            if (!indicatorTile) return;
 
             okeyTile = {
                 color: indicatorTile.color,
@@ -2092,16 +2276,23 @@
             penaltyHistory = [];
             pendingRoundEnd = null;
             lastDiscardInfo = null;
+            window.__lastLeftTake = null;
+            window.__lastDiscardedTile = null;
             indicatorBonusClaimed = false;
             turnLayOffCounts = {};
             window.__v30OpeningSnapshot = {};
             currentTurnSeat = 0;
 
             players.forEach((p, idx) => {
-                const count = idx === 0 ? 22 : 21;
+                if (!p) return;
+                if (typeof p.seatIndex !== 'number') p.seatIndex = idx;
+                const count = p.seatIndex === 0 ? 22 : 21;
                 p.handToSend = [];
-                for (let k = 0; k < count; k++) p.handToSend.push(deck.pop());
-                p.tileCount = count;
+                for (let k = 0; k < count && deck.length > 0; k++) {
+                    const tile = deck.pop();
+                    if (tile) p.handToSend.push(tile);
+                }
+                p.tileCount = p.handToSend.length;
                 p.opened = false;
                 p.openedByPairs = false;
                 p.discardPile = [];
@@ -2117,39 +2308,54 @@
 
             createRackSlots();
             rack.fill(null);
-            players[0].handToSend.forEach((t, i) => {
+            const hostPlayer = players.find(p => p && p.seatIndex === 0) || players[0];
+            (hostPlayer?.handToSend || []).forEach((t, i) => {
                 const targetSlot = i < 11 ? i : (15 + (i - 11));
-                rack[targetSlot] = t;
+                if (targetSlot < rack.length) rack[targetSlot] = t;
             });
 
             const pubState = buildPublicState();
             players.forEach((p) => {
-                if (p.seatIndex === 0) return;
-                const conn = clientConns[p.peerId];
-                if (conn) {
-                    conn.send({
-                        type: 'DEAL_HAND',
-                        maxSeats,
-                        isKatlamali,
-                        isCezali,
-                        indicatorTile,
-                        okeyTile,
-                        currentTurnSeat,
-                        hand: p.handToSend,
-                        publicState: pubState
-                    });
+                if (!p) return;
+                if (p.seatIndex === 0) {
+                    delete p.handToSend;
+                    return;
+                }
+                if (p.isBot) {
+                    p.hand = Array.isArray(p.handToSend) ? p.handToSend.slice() : [];
+                    delete p.handToSend;
+                    return;
+                }
+                const conn = clientConns && clientConns[p.peerId];
+                if (conn && typeof conn.send === 'function') {
+                    try {
+                        conn.send({
+                            type: 'DEAL_HAND',
+                            maxSeats,
+                            isKatlamali,
+                            isCezali,
+                            indicatorTile,
+                            okeyTile,
+                            currentTurnSeat,
+                            hand: p.handToSend,
+                            publicState: pubState
+                        });
+                    } catch (_) {}
                 }
                 delete p.handToSend;
             });
-            delete players[0].handToSend;
 
-            renderAllTable();
-            showToast(`Oyun başladı! Okey: ${getColorName(okeyTile.color)} ${okeyTile.number}`);
+            if (typeof renderAllTable === 'function') renderAllTable();
+            if (typeof showToast === 'function') {
+                showToast(`Oyun başladı! Okey: ${getColorName(okeyTile.color)} ${okeyTile.number}`);
+            }
         }
 
         function buildPublicState() {
+            const safeDeck = Array.isArray(deck) ? deck : [];
+            const safePlayers = Array.isArray(players) ? players : [];
             return {
-                deckCount: deck.length,
+                deckCount: safeDeck.length,
                 currentTurnSeat,
                 currentMinSeriesThreshold,
                 currentMinPairsThreshold,
@@ -2159,16 +2365,17 @@
                 isCezali,
                 tableMelds,
                 lastDiscardInfo,
-                players: players.map(p => ({
-                    seatIndex: p.seatIndex,
-                    peerId: p.peerId,
-                    name: p.name,
-                    tileCount: p.tileCount,
-                    opened: p.opened,
-                    openedByPairs: p.openedByPairs,
-                    discardPile: p.discardPile,
-                    roundDelta: p.roundDelta,
-                    totalScore: p.totalScore
+                players: safePlayers.map((p, idx) => ({
+                    seatIndex: (typeof p?.seatIndex === 'number') ? p.seatIndex : idx,
+                    peerId: p?.peerId || '',
+                    name: p?.name || `Koltuk ${idx + 1}`,
+                    isBot: !!p?.isBot,
+                    tileCount: Array.isArray(p?.hand) ? p.hand.length : (Number(p?.tileCount) || 0),
+                    opened: !!p?.opened,
+                    openedByPairs: !!p?.openedByPairs,
+                    discardPile: Array.isArray(p?.discardPile) ? p.discardPile : [],
+                    roundDelta: Number(p?.roundDelta) || 0,
+                    totalScore: Number(p?.totalScore) || 0
                 }))
             };
         }
@@ -2181,52 +2388,78 @@
                 hasDrawnThisTurn = false;
                 tookFromLeftTile = null;
                 turnLayOffCounts = {};
-                if (currentTurnSeat === mySeatIndex && (pub.players?.length || 0) > 1) {
+                if (window.__lastLeftTake && window.__lastLeftTake.takerSeat !== currentTurnSeat) {
+                    window.__lastLeftTake = null;
+                }
+                if (currentTurnSeat === mySeatIndex && (pub.players?.length || 0) > 1 && typeof notifyMyTurn === 'function') {
                     notifyMyTurn();
                 }
             }
             currentMinSeriesThreshold = pub.currentMinSeriesThreshold;
             currentMinPairsThreshold = pub.currentMinPairsThreshold;
             lastOpenerText = pub.lastOpenerText || '';
-            penaltyHistory = pub.penaltyHistory || penaltyHistory;
-            isKatlamali = pub.isKatlamali;
+            penaltyHistory = Array.isArray(pub.penaltyHistory) ? pub.penaltyHistory : penaltyHistory;
+            isKatlamali = !!pub.isKatlamali;
             isCezali = pub.isCezali !== false;
-            tableMelds = pub.tableMelds || [];
+            tableMelds = Array.isArray(pub.tableMelds) ? pub.tableMelds : [];
             lastDiscardInfo = pub.lastDiscardInfo || null;
-            players = pub.players || players;
 
-            const me = players[mySeatIndex];
-            if (me) {
-                hasPlayerOpened = me.opened;
-                openedByPairs = me.openedByPairs;
-                penaltyScore = me.roundDelta;
+            if (Array.isArray(pub.players)) {
+                const prevBySeat = new Map(
+                    (Array.isArray(players) ? players : []).map(p => [p?.seatIndex, p])
+                );
+                players = pub.players.map((rp, idx) => {
+                    const seatIdx = (typeof rp?.seatIndex === 'number') ? rp.seatIndex : idx;
+                    const old = prevBySeat.get(seatIdx);
+                    return {
+                        ...(old || {}),
+                        ...rp,
+                        seatIndex: seatIdx,
+                        isBot: !!rp?.isBot,
+                        hand: (old && Array.isArray(old.hand)) ? old.hand : (rp?.hand || [])
+                    };
+                });
             }
 
-            document.getElementById('deck-pile').innerText = pub.deckCount;
-            updateModeButtonsUI();
-            renderAllTable();
+            const me = Array.isArray(players)
+                ? (players.find(p => p && p.seatIndex === mySeatIndex) || players[mySeatIndex])
+                : null;
+            if (me) {
+                hasPlayerOpened = !!me.opened;
+                openedByPairs = !!me.openedByPairs;
+                penaltyScore = Number(me.roundDelta) || 0;
+            }
+
+            const deckEl = document.getElementById('deck-pile');
+            if (deckEl) deckEl.innerText = pub.deckCount ?? 0;
+            if (typeof updateModeButtonsUI === 'function') updateModeButtonsUI();
+            if (typeof renderAllTable === 'function') renderAllTable();
         }
 
         function broadcastGameState(toastText = '', roundEnded = false, roundWinnerName = '') {
             if (netMode !== 'host') return;
             const pubState = buildPublicState();
             syncPublicState(pubState);
-            if (toastText) showToast(toastText);
-            if (roundEnded) openScoreboard(roundWinnerName);
+            if (toastText && typeof showToast === 'function') showToast(toastText);
+            if (roundEnded && typeof openScoreboard === 'function') openScoreboard(roundWinnerName);
 
-            Object.values(clientConns).forEach(conn => {
-                conn.send({
-                    type: 'STATE_SYNC',
-                    publicState: pubState,
-                    toast: toastText,
-                    roundEnded,
-                    roundWinnerName
+            if (typeof clientConns === 'object' && clientConns) {
+                Object.values(clientConns).forEach(conn => {
+                    if (!conn || typeof conn.send !== 'function') return;
+                    try {
+                        conn.send({
+                            type: 'STATE_SYNC',
+                            publicState: pubState,
+                            toast: toastText,
+                            roundEnded,
+                            roundWinnerName
+                        });
+                    } catch (_) {}
                 });
-            });
+            }
         }
-
         // isInGamePenalty: true ise "Cezalı" ayarına tabidir; false ise Siler/Bitme/El Sonu puanıdır (her zaman yazılır)
-        function applyPenalty(seatIndex, amount, reason, isInGamePenalty = true) {
+function applyPenalty(seatIndex, amount, reason, isInGamePenalty = true) {
             if (isInGamePenalty && !isCezali) return;
             const p = players[seatIndex];
             if (!p) return;
@@ -2252,11 +2485,17 @@
             hostTurnHasDrawn = true;
             const drawn = deck.pop();
             players[seatIdx].tileCount += 1;
+            if (players[seatIdx] && players[seatIdx].isBot) {
+                players[seatIdx].hand = Array.isArray(players[seatIdx].hand) ? players[seatIdx].hand.filter(Boolean) : [];
+                players[seatIdx].hand.push(drawn);
+                players[seatIdx].tileCount = players[seatIdx].hand.length;
+            }
+            window.__lastLeftTake = null;
 
             if (seatIdx === mySeatIndex) {
                 placeDrawnTileInRack(drawn, targetSlot);
                 hasDrawnThisTurn = true;
-            } else {
+            } else if (!players[seatIdx]?.isBot) {
                 const conn = clientConns[players[seatIdx].peerId];
                 if (conn) conn.send({ type: 'DRAWN_TILE', tile: drawn, fromLeft: false, targetSlot });
             }
@@ -2272,24 +2511,51 @@
             hostTurnHasDrawn = true;
             const drawn = leftPile.pop();
             players[seatIdx].tileCount += 1;
+            if (players[seatIdx] && players[seatIdx].isBot) {
+                players[seatIdx].hand = Array.isArray(players[seatIdx].hand) ? players[seatIdx].hand.filter(Boolean) : [];
+                players[seatIdx].hand.push(drawn);
+                players[seatIdx].tileCount = players[seatIdx].hand.length;
+            }
 
-            // Seçenek C: Yandan alınan taş işlekse veya Okey ise atanın 101 cezası geri alınıp sayı x 10 uygulanır
-            if (lastDiscardInfo && lastDiscardInfo.tile && lastDiscardInfo.tile.id === drawn.id) {
-                const fromSeat = lastDiscardInfo.fromSeat;
-                if (lastDiscardInfo.wasOkey) {
+            const matchedDiscard = (lastDiscardInfo && lastDiscardInfo.tile && lastDiscardInfo.tile.id === drawn.id)
+                ? lastDiscardInfo
+                : null;
+            const fromSeat = matchedDiscard ? matchedDiscard.fromSeat : leftSeat;
+
+            window.__lastLeftTake = {
+                seatIndex: fromSeat,
+                takerSeat: seatIdx,
+                tile: drawn,
+                wasOkey: matchedDiscard ? !!matchedDiscard.wasOkey : isActualOkey(drawn),
+                wasPlayable: matchedDiscard ? !!matchedDiscard.wasPlayable : false,
+                revertedDiscardPenalty: false,
+                meldPenaltyApplied: false,
+                consumed: false,
+                at: Date.now()
+            };
+
+            // Seçenek C: Yandan alınan taş işlekse veya Okey ise atanın cezası geri alınıp sayı x çarpan uygulanır
+            if (matchedDiscard) {
+                const revertPen = -OKEY101_RULES.playableTilePenalty;
+                const sideMult = OKEY101_RULES.sideOpenSeriesMultiplier;
+                if (matchedDiscard.wasOkey) {
                     const okeyNum = okeyTile?.number || 0;
-                    const okeyPen = okeyNum * 10;
+                    const okeyPen = okeyNum * sideMult;
                     if (isCezali && players[fromSeat]) {
-                        applyPenalty(fromSeat, -101, "", true);
-                        applyPenalty(fromSeat, okeyPen, `Atılan Okey ${players[seatIdx].name} tarafından alındı (${okeyNum}×10)`, true);
+                        applyPenalty(fromSeat, revertPen, `İşlek/Okey ceza iadesi (${revertPen})`, true);
+                        applyPenalty(fromSeat, okeyPen, `Atılan Okey ${players[seatIdx].name} tarafından alındı (${okeyNum}×${sideMult})`, true);
+                        window.__lastLeftTake.revertedDiscardPenalty = true;
+                        window.__lastLeftTake.meldPenaltyApplied = true;
                     }
                     lastDiscardInfo = null;
-                } else if (lastDiscardInfo.wasPlayable) {
+                } else if (matchedDiscard.wasPlayable) {
                     const tileNum = drawn.isFakeOkey ? (okeyTile?.number || 0) : drawn.number;
-                    const sidePen = tileNum * 10;
+                    const sidePen = tileNum * sideMult;
                     if (isCezali && players[fromSeat]) {
-                        applyPenalty(fromSeat, -101, "", true);
-                        applyPenalty(fromSeat, sidePen, `İşlek ${tileNum} taşı ${players[seatIdx].name} tarafından alındı (${tileNum}×10)`, true);
+                        applyPenalty(fromSeat, revertPen, `İşlek ceza iadesi (${revertPen})`, true);
+                        applyPenalty(fromSeat, sidePen, `İşlek ${tileNum} taşı ${players[seatIdx].name} tarafından alındı (${tileNum}×${sideMult})`, true);
+                        window.__lastLeftTake.revertedDiscardPenalty = true;
+                        window.__lastLeftTake.meldPenaltyApplied = true;
                     }
                     lastDiscardInfo = null;
                 }
@@ -2299,7 +2565,7 @@
                 tookFromLeftTile = drawn;
                 placeDrawnTileInRack(drawn, null);
                 hasDrawnThisTurn = true;
-                showToast("Yandan taş aldın! Bu tur el açamazsan taşı geri koyup +101 ceza alırsın.");
+                showToast(`Yandan taş aldın! Bu tur el açamazsan taşı geri koyup +${OKEY101_RULES.failedSideOpenPenalty} ceza alırsın.`);
             } else {
                 const conn = clientConns[players[seatIdx].peerId];
                 if (conn) conn.send({ type: 'DRAWN_TILE', tile: drawn, fromLeft: true, targetSlot: null });
@@ -2307,7 +2573,7 @@
             broadcastGameState(`${players[seatIdx].name}, ${players[leftSeat].name}'in taşını aldı.`);
         }
 
-        function processOpenHand(seatIdx, newMelds, modeUsed, totalVal, tileCountAfter, usedLeftTileId = null) {
+       function processOpenHand(seatIdx, newMelds, modeUsed, totalVal, tileCountAfter, usedLeftTileId = null) {
             if (seatIdx !== currentTurnSeat || !hostTurnHasDrawn) return;
             const p = players[seatIdx];
             if (!p || !Array.isArray(newMelds) || !newMelds.length) return;
@@ -2322,15 +2588,23 @@
 
             // Kural: Sağınızdaki oyuncu sizin attığınız taşı alıp onunla elini açarsa ceza size yazılır (puan: 10x, çift: 20x)
             if (!wasAlreadyOpened && lastDiscardInfo && lastDiscardInfo.tile) {
-                const leftSeat = (seatIdx - 1 + maxSeats) % maxSeats;
+                const seatCount = (Array.isArray(players) && players.length > 0) ? players.length : maxSeats;
+                const leftSeat = (seatIdx - 1 + seatCount) % seatCount;
                 const openedWithDiscard = (usedLeftTileId && usedLeftTileId === lastDiscardInfo.tile.id) ||
-                    newMelds.some(m => Array.isArray(m.tiles) && m.tiles.some(t => t.id === lastDiscardInfo.tile.id));
-                if (openedWithDiscard && lastDiscardInfo.fromSeat === leftSeat) {
-                    const tileNum = lastDiscardInfo.tile.isFakeOkey ? okeyTile.number : lastDiscardInfo.tile.number;
+                    newMelds.some(m => Array.isArray(m.tiles) && m.tiles.some(t => t && t.id === lastDiscardInfo.tile.id));
+                if (openedWithDiscard && lastDiscardInfo.fromSeat === leftSeat && players[leftSeat]) {
+                    const rawNum = lastDiscardInfo.tile.isFakeOkey
+                        ? (okeyTile && typeof okeyTile.number === 'number' ? okeyTile.number : lastDiscardInfo.tile.number)
+                        : lastDiscardInfo.tile.number;
+                    const tileNum = Number(rawNum) || 0;
                     const mult = modeUsed === 'pair' ? 20 : 10;
                     const pen = tileNum * mult;
                     applyPenalty(leftSeat, pen, `Attığı ${tileNum} taşıyla ${p.name} ${modeUsed === 'pair' ? 'çift' : 'puan'} açtı (+${pen})`, true);
                     lastDiscardInfo = null;
+                    if (window.__lastLeftTake && window.__lastLeftTake.tile?.id === usedLeftTileId) {
+                        window.__lastLeftTake.consumed = true;
+                        window.__lastLeftTake.meldPenaltyApplied = true;
+                    }
                 }
             }
 
@@ -2347,29 +2621,30 @@
             if (modeUsed === 'pair') {
                 if (!wasAlreadyOpened) {
                     p.openedByPairs = true;
-                    if (isKatlamali) {
-                        currentMinPairsThreshold = Math.max(currentMinPairsThreshold, totalVal + 1);
-                    }
+                    const pairStep = OKEY101_RULES.dynamicPairStep ?? 1;
+                    const maxPair = OKEY101_RULES.maxPairThreshold ?? 7;
+                    const nextPair = Math.max(currentMinPairsThreshold, totalVal + pairStep);
+                    currentMinPairsThreshold = Math.min(nextPair, maxPair);
                     // Siler (-101): 7 ve üzeri çiftle açana açtığı anda 101 silinir (her zaman açıktır)
                     if (totalVal >= 7) {
                         applyPenalty(seatIdx, -101, "7+ Çift Siler Ödülü (-101)", false);
                     }
-                    lastOpenerText = ` (${p.name}: ${totalVal} Çift)`;
-                    toastMsg = `${p.name}, ${totalVal} çift ile el açtı!`;
+                    lastOpenerText = `${p.name} (${totalVal} Çift)`;
+                    toastMsg = `${p.name}, ${totalVal} çift ile el açtı! (Yeni baraj: ${currentMinPairsThreshold} Çift)`;
                 }
             } else {
                 if (!wasAlreadyOpened) {
-                    if (isKatlamali) {
-                        currentMinSeriesThreshold = Math.max(currentMinSeriesThreshold, totalVal + 1);
-                    }
+                    const seriesStep = OKEY101_RULES.dynamicSeriesStep ?? 1;
+                    currentMinSeriesThreshold = Math.max(currentMinSeriesThreshold, totalVal + seriesStep);
                     // Siler (-101): 150 ve üzeri puanla açana açtığı anda 101 silinir (her zaman açıktır)
                     if (totalVal >= 150) {
                         applyPenalty(seatIdx, -101, `${totalVal} Seri Siler Ödülü (-101)`, false);
                     }
-                    lastOpenerText = ` (${p.name}: ${Math.floor(totalVal / 3)} (${totalVal}))`;
-                    toastMsg = `${p.name}, ${totalVal} puanla el açtı!`;
+                    lastOpenerText = `${p.name} (${Math.floor(totalVal / 3)} (${totalVal}))`;
+                    toastMsg = `${p.name}, ${totalVal} puanla el açtı! (Yeni baraj: ${currentMinSeriesThreshold} Seri)`;
                 }
             }
+            if (typeof updateThresholdBadge === 'function') updateThresholdBadge();
 
             // Son taş atmadan tek seferde elden bittiyse
             if (tileCountAfter === 0 && p.opened) {
@@ -2387,10 +2662,13 @@
             broadcastGameState(toastMsg);
         }
 
-        function processLayOff(seatIdx, meldId, newMeldTiles, stoleOkey, tileCountAfter) {
+function processLayOff(seatIdx, meldId, newMeldTiles, stoleOkey, tileCountAfter) {
             if (seatIdx !== currentTurnSeat || !hostTurnHasDrawn) return;
             const meld = tableMelds.find(m => m.id === meldId);
             if (!meld) return;
+
+            const prevIds = new Set((meld.tiles || []).map(t => t && t.id).filter(Boolean));
+            const addedTiles = (newMeldTiles || []).filter(t => t && t.id && !prevIds.has(t.id));
 
             const previousOwnerSeat = meld.ownerSeat;
             meld.tiles = newMeldTiles;
@@ -2403,11 +2681,24 @@
                 if (previousOwnerSeat !== undefined && previousOwnerSeat !== seatIdx) {
                     applyPenalty(previousOwnerSeat, 101, "Perdeki Okey'i rakip tarafından alındı (+101)", true);
                 }
+            } else if (window.__lastLeftTake && !window.__lastLeftTake.consumed && !window.__lastLeftTake.meldPenaltyApplied) {
+                const info = window.__lastLeftTake;
+                const matchedTile = addedTiles.find(t => t.id === info.tile?.id);
+                if (matchedTile && typeof info.seatIndex === 'number' && info.seatIndex !== seatIdx && players[info.seatIndex]) {
+                    const isWild = isActualOkey(matchedTile) || matchedTile.isFakeOkey;
+                    const tileNum = isWild ? (Number(okeyTile?.number) || 0) : (Number(matchedTile.number) || 0);
+                    const pen = tileNum * 10;
+                    info.consumed = true;
+                    info.meldPenaltyApplied = true;
+                    if (pen > 0) {
+                        applyPenalty(info.seatIndex, pen, `Soldan alınıp işlenen taş (${tileNum}×10)`, true);
+                    }
+                    window.__lastLeftTake = null;
+                }
             }
 
             broadcastGameState(toastMsg);
         }
-
         function resolvePairLayOffOwnerSeat(seatIdx) {
             const selfOpenedPairs = players[seatIdx] && players[seatIdx].opened && players[seatIdx].openedByPairs;
             if (selfOpenedPairs) return seatIdx;
@@ -2439,7 +2730,11 @@
                 const openedMeldsCount = tableMelds.filter(m => m.ownerSeat === seatIdx).length;
                 const otherOpened = players.some(pl => pl.seatIndex !== seatIdx && pl.opened);
                 const isElden = !otherOpened && openedMeldsCount > 0;
-                const finishedWithOkeyPair = addedTiles.some(t => isActualOkey(t));
+                const treatIndicatorAsOkey = Boolean((window.__forceOkeyMode || indicatorBonusClaimed) && indicatorTile);
+                const finishedWithOkeyPair = addedTiles.some(t =>
+                    isActualOkey(t) ||
+                    (treatIndicatorAsOkey && t && !t.isFakeOkey && t.color === indicatorTile.color && t.number === indicatorTile.number)
+                );
                 let bonus = -101;
                 let label = "Elini bitirdi (-101)!";
                 if ((isElden || p.openedByPairs) && finishedWithOkeyPair) {
@@ -2468,31 +2763,52 @@
             const p = players[seatIdx];
             lastDiscardInfo = null;
 
-            // Yandan taş alıp el açamadan geri bırakma cezası (+101)
+            // Yandan taş alıp açamadan geri bırakma: sıra kaymaz, taş iade edilir, desteden 1 taş çekilir, ceza yazılır
             if (failedSideOpen) {
-                const leftSeat = (seatIdx - 1 + maxSeats) % maxSeats;
-                players[leftSeat].discardPile.push(discardedTile);
-                p.tileCount = tileCountAfter;
-                applyPenalty(seatIdx, 101, "Yandan taş alıp açamadı, geri bıraktı (+101)", true);
-                currentTurnSeat = (currentTurnSeat + 1) % maxSeats;
+                const seatCount = (Array.isArray(players) && players.length > 0) ? players.length : maxSeats;
+                const leftSeat = (seatIdx - 1 + seatCount) % seatCount;
+                if (discardedTile && players[leftSeat] && Array.isArray(players[leftSeat].discardPile)) {
+                    players[leftSeat].discardPile.push(discardedTile);
+                }
+                if (typeof tileCountAfter === 'number') p.tileCount = tileCountAfter;
+                window.__lastLeftTake = null;
+                tookFromLeftTile = null;
+
+                const pen = OKEY101_RULES.failedSideOpenPenalty;
+                applyPenalty(seatIdx, pen, `Yandan taş alıp açamadı, geri bıraktı (+${pen})`, true);
+
+                // Sıra oyuncuda kalır; yandan alınan taş iade edildi, oyuncu ortadan kendi çekecek
+                currentTurnSeat = seatIdx;
                 hasDrawnThisTurn = false;
                 hostTurnHasDrawn = false;
-                tookFromLeftTile = null;
                 turnLayOffCounts = {};
                 if (currentTurnSeat === mySeatIndex) notifyMyTurn();
-                broadcastGameState(`${p.name}, yandan taş alıp açamadı (+101 ceza). Sıra ${players[currentTurnSeat]?.name || ''}'de.`);
+                broadcastGameState(`${p.name}, yandan taş alıp açamadı (+${pen} ceza). Taş iade edildi, ortadan taş çek.`);
                 return;
             }
 
             const wasOkey = isActualOkey(discardedTile);
-            const wasPlayable = !wasOkey && isTilePlayableOnTable(discardedTile);
+            const canCheckPlayable =
+                (!OKEY101_RULES.playableRequiresOpened || !!p?.opened) &&
+                (!OKEY101_RULES.playableIgnorePairOpeners || !p?.openedByPairs);
+            const wasPlayable = !wasOkey && canCheckPlayable && isTilePlayableOnTable(discardedTile);
 
             p.discardPile.push(discardedTile);
-            p.tileCount = tileCountAfter;
+            if (p && p.isBot && Array.isArray(p.hand) && discardedTile) {
+                const idx = p.hand.findIndex(t => t && (
+                    (discardedTile.id && t.id === discardedTile.id) ||
+                    (t.color === discardedTile.color && Number(t.number) === Number(discardedTile.number) && !!t.isFakeOkey === !!discardedTile.isFakeOkey)
+                ));
+                if (idx >= 0) p.hand.splice(idx, 1);
+                p.tileCount = (typeof tileCountAfter === 'number') ? tileCountAfter : p.hand.length;
+            } else {
+                p.tileCount = tileCountAfter;
+            }
 
             // El bitti mi?
             const didFinishHand = (tileCountAfter === 0 && p.opened);
             if (didFinishHand) {
+                window.__lastLeftTake = null;
                 const openedMeldsCount = tableMelds.filter(m => m.ownerSeat === seatIdx).length;
                 const otherOpened = players.some(pl => pl.seatIndex !== seatIdx && pl.opened);
                 const isElden = !otherOpened && openedMeldsCount > 0;
@@ -2528,9 +2844,18 @@
 
             // Deste bittiyse (Boş El)
             if (deck.length === 0) {
+                window.__lastLeftTake = null;
                 const anyOpened = players.some(pl => pl.opened);
                 if (!anyOpened) {
-                    broadcastGameState("Ortada taş bitti ve kimse açmadı! Boş el (0 puan).", true, "Boş El");
+                    if (typeof isCezali !== 'undefined' && isCezali) {
+                        triggerRoundEndPenalties(-1, "Ortada taş bitti ve kimse açmadı! Boş el (ceza).", "Boş El", {
+                            isElden: false,
+                            winnerOpenedPairs: false,
+                            finishedWithOkey: false
+                        });
+                    } else {
+                        broadcastGameState("Ortada taş bitti ve kimse açmadı! Boş el (0 puan).", true, "Boş El");
+                    }
                 } else {
                     triggerRoundEndPenalties(-1, "Ortada taş bitti! Açanlar olduğu için ıstakalar sayılıyor.", "Deste Bitti (Boş El)", {
                         isElden: false,
@@ -2540,7 +2865,6 @@
                 }
                 return;
             }
-
             lastDiscardInfo = {
                 tile: discardedTile,
                 fromSeat: seatIdx,
@@ -2558,7 +2882,6 @@
             }
             broadcastGameState();
         }
-
         function requestNextHand() {
             if (netMode === 'solo') {
                 closeScoreboard();
@@ -2587,20 +2910,74 @@
 
             // Açanlar: Elde kalan Okey normal taş sayılır (okeyin kendi sayı değeri), çift açana tüm kalan taşlar 2 katı (okeyin üzerindeki sayı x 2).
             let regularSum = 0;
-            const okeyNum = okeyTile?.number || 0;
+            const okeyNum = Number(okeyTile?.number) || 0;
+
             myTiles.forEach(t => {
                 if (isActualOkey(t)) {
                     regularSum += okeyNum;
                 } else if (t.isFakeOkey && okeyTile) {
-                    regularSum += okeyTile.number;
+                    regularSum += Number(okeyTile.number) || 0;
                 } else {
-                    regularSum += t.number;
+                    regularSum += Number(t.number) || 0;
                 }
             });
             if (openedByPairs) {
                 return regularSum * 2;
             }
             return regularSum;
+        }
+
+        function calculateRemainingPenaltyForHand(tiles, opened, openedByPairs, finishCtx = null) {
+            const list = Array.isArray(tiles) ? tiles.filter(Boolean) : [];
+            if (list.length === 0) return 0;
+
+            const isElden = finishCtx?.isElden || false;
+            const winnerPairs = finishCtx?.winnerOpenedPairs || false;
+            const finOkey = finishCtx?.finishedWithOkey || false;
+
+            if (!opened) {
+                if ((winnerPairs && finOkey) || (isElden && finOkey)) return 808;
+                if (finOkey || winnerPairs || isElden) return 404;
+                return 202;
+            }
+
+            let regularSum = 0;
+            const okeyNum = Number(okeyTile?.number) || 0;
+
+            list.forEach(t => {
+                if (typeof isActualOkey === 'function' && isActualOkey(t)) {
+                    regularSum += okeyNum;
+                } else if (t.isFakeOkey && okeyTile) {
+                    regularSum += Number(okeyTile.number) || 0;
+                } else {
+                    regularSum += Number(t.number) || 0;
+                }
+            });
+
+            return openedByPairs ? regularSum * 2 : regularSum;
+        }
+        function calculateBotRemainingPenalty(bot, finishCtx = null) {
+            if (!bot) return 0;
+            if (Array.isArray(bot.hand) && bot.hand.length > 0) {
+                return calculateRemainingPenaltyForHand(
+                    bot.hand,
+                    !!bot.opened,
+                    !!bot.openedByPairs,
+                    finishCtx
+                );
+            }
+            if (!bot.opened) {
+                const isElden = finishCtx?.isElden || false;
+                const winnerPairs = finishCtx?.winnerOpenedPairs || false;
+                const finOkey = finishCtx?.finishedWithOkey || false;
+                if ((winnerPairs && finOkey) || (isElden && finOkey)) return 808;
+                if (finOkey || winnerPairs || isElden) return 404;
+                return 202;
+            }
+            const count = Math.max(1, Number(bot.tileCount) || 21);
+            const avgTile = Number(okeyTile?.number) || 7;
+            const sum = count * avgTile;
+            return bot.openedByPairs ? sum * 2 : sum;
         }
 
         function triggerRoundEndPenalties(winnerSeatIdx, bannerToast, winnerLabel, finishCtx = null) {
@@ -2627,9 +3004,21 @@
             }
 
             players.forEach(p => {
-                if (p.seatIndex !== mySeatIndex && pendingRoundEnd && pendingRoundEnd.remainingSeats.has(p.seatIndex)) {
-                    const conn = clientConns[p.peerId];
-                    if (conn) conn.send({ type: 'REQUEST_ROUND_PENALTY', finishContext: finishCtx });
+                if (p.seatIndex === mySeatIndex) return;
+                if (!pendingRoundEnd || !pendingRoundEnd.remainingSeats.has(p.seatIndex)) return;
+
+                if (p.isBot) {
+                    const botPen = calculateBotRemainingPenalty(p, finishCtx);
+                    receiveRoundPenaltyFromSeat(p.seatIndex, botPen);
+                    return;
+                }
+
+                const conn = clientConns[p.peerId];
+                if (conn && conn.open) {
+                    conn.send({ type: 'REQUEST_ROUND_PENALTY', finishContext: finishCtx });
+                } else {
+                    const offlinePen = calculateBotRemainingPenalty(p, finishCtx);
+                    receiveRoundPenaltyFromSeat(p.seatIndex, offlinePen);
                 }
             });
 
@@ -2640,9 +3029,7 @@
                     broadcastGameState(info.bannerToast, true, info.winnerLabel);
                 }
             }, 1800);
-        }
-
-        function receiveRoundPenaltyFromSeat(seatIdx, penAmount) {
+        }        function receiveRoundPenaltyFromSeat(seatIdx, penAmount) {
             if (!pendingRoundEnd || !pendingRoundEnd.remainingSeats.has(seatIdx)) return;
             pendingRoundEnd.remainingSeats.delete(seatIdx);
             const p = players[seatIdx];
@@ -2657,24 +3044,51 @@
             }
         }
 
-        function openScoreboard(winnerTitle = '') {
+function openScoreboard(winnerTitle = '') {
+            if (!Array.isArray(players) || players.length === 0) return;
+
             const modal = document.getElementById('scoreboard-modal');
-            document.getElementById('scoreboard-title').innerText = winnerTitle ? `El Sonu — ${winnerTitle}` : 'Sonuç & Ceza Tabelası';
+            if (!modal) return;
+
+            const titleEl = document.getElementById('scoreboard-title');
+            if (titleEl) {
+                titleEl.innerText = winnerTitle ? `El Sonu — ${winnerTitle}` : 'Sonuç & Ceza Tabelası';
+            }
+
             const tbody = document.getElementById('scoreboard-body');
+            if (!tbody) return;
             tbody.innerHTML = '';
 
-            players.forEach(p => {
+            const mySeat = (typeof mySeatIndex === 'number') ? mySeatIndex : 0;
+
+            players.forEach((p, idx) => {
+                if (!p) return;
+                const seatIdx = (typeof p.seatIndex === 'number') ? p.seatIndex : idx;
                 const tr = document.createElement('tr');
                 const statusTxt = p.opened ? (p.openedByPairs ? 'Açtı (Çift)' : 'Açtı') : 'Açmadı';
-                const currentRackPenalty = (p.seatIndex === mySeatIndex) ? calculateMyRemainingPenalty() : null;
-                const rackNote = (currentRackPenalty !== null && currentRackPenalty > 0 && !winnerTitle)
+
+                let currentRackPenalty = null;
+                if (seatIdx === mySeat && !winnerTitle && typeof calculateMyRemainingPenalty === 'function') {
+                    try {
+                        currentRackPenalty = calculateMyRemainingPenalty();
+                    } catch (_) {
+                        currentRackPenalty = null;
+                    }
+                }
+
+                const rackNote = (currentRackPenalty !== null && currentRackPenalty > 0)
                     ? ` <span style="font-size:10px;color:#90a4ae;">(El: +${currentRackPenalty})</span>`
                     : '';
+
+                const delta = Number(p.roundDelta) || 0;
+                const total = Number(p.totalScore) || 0;
+                const pName = p.name || `Koltuk ${seatIdx + 1}`;
+
                 tr.innerHTML = `
-                    <td><strong>${p.name}</strong>${p.seatIndex === mySeatIndex ? ' (Sen)' : ''}</td>
+                    <td><strong>${pName}</strong>${seatIdx === mySeat ? ' (Sen)' : ''}</td>
                     <td>${statusTxt}${rackNote}</td>
-                    <td>${p.roundDelta > 0 ? '+' + p.roundDelta : p.roundDelta}</td>
-                    <td><strong>${p.totalScore}</strong></td>
+                    <td>${delta > 0 ? '+' + delta : delta}</td>
+                    <td><strong>${total}</strong></td>
                 `;
                 tbody.appendChild(tr);
             });
@@ -2682,27 +3096,41 @@
             const logBox = document.getElementById('penalty-log-box');
             if (logBox) {
                 logBox.innerHTML = '';
-                if (!penaltyHistory || penaltyHistory.length === 0) {
+                const history = Array.isArray(penaltyHistory) ? penaltyHistory : [];
+                if (history.length === 0) {
                     logBox.innerHTML = '<div style="color:#90a4ae; text-align:center;">Henüz ceza veya özel puan kaydı yok.</div>';
                 } else {
-                    penaltyHistory.slice().reverse().forEach(item => {
+                    const seen = new Set();
+                    history.slice().reverse().forEach(item => {
+                        if (!item) return;
+                        const amount = Number(item.amount) || 0;
+                        const playerLabel = item.player || 'Oyuncu';
+                        const reasonLabel = item.reason || '';
+                        const dedupeKey = `${playerLabel}|${reasonLabel}|${amount}`;
+                        if (seen.has(dedupeKey)) return;
+                        seen.add(dedupeKey);
+
                         const row = document.createElement('div');
                         row.className = 'penalty-log-item';
-                        const valColor = item.amount < 0 ? '#00e676' : '#ff8a80';
-                        const valStr = item.amount > 0 ? `+${item.amount}` : `${item.amount}`;
-                        row.innerHTML = `<span><strong>${item.player}:</strong> ${item.reason}</span><strong style="color:${valColor};">${valStr}</strong>`;
+                        const valColor = amount < 0 ? '#00e676' : '#ff8a80';
+                        const valStr = amount > 0 ? `+${amount}` : `${amount}`;
+                        row.innerHTML = `<span><strong>${playerLabel}:</strong> ${reasonLabel}</span><strong style="color:${valColor};">${valStr}</strong>`;
                         logBox.appendChild(row);
                     });
                 }
             }
 
-            document.getElementById('next-hand-btn').style.display = (netMode === 'client') ? 'none' : 'block';
+            const nextBtn = document.getElementById('next-hand-btn');
+            if (nextBtn) {
+                nextBtn.style.display = (typeof netMode !== 'undefined' && netMode === 'client') ? 'none' : 'block';
+            }
             modal.style.display = 'flex';
         }
 
         function closeScoreboard() {
-            document.getElementById('scoreboard-modal').style.display = 'none';
-        }
+            const modal = document.getElementById('scoreboard-modal');
+            if (modal) modal.style.display = 'none';
+        }        
 
         function updateResponsiveLayoutMetrics() {
             const topBar = document.querySelector('.top-bar');
@@ -2753,7 +3181,7 @@
             fitPcMeldTiles();
         });
 
-                window.__mabedLab = {
+               window.__mabedLab = {
             ensureMultiForLeftTest: function() {
                 if (!Array.isArray(players) || players.length <= 1) {
                     const me = players && players[0] ? players[0] : { seatIndex: 0, peerId: "local", name: "1.koltuk", tileCount: 21, opened: false, openedByPairs: false, discardPile: [], roundDelta: 0, totalScore: 0 };
@@ -2770,6 +3198,63 @@
                 const leftSeat = (mySeatIndex - 1 + maxSeats) % maxSeats;
                 if (!players[leftSeat].discardPile) players[leftSeat].discardPile = [];
                 return leftSeat;
+            },
+            ensureFourSeatsForScene: function() {
+                if (!Array.isArray(players)) players = [];
+                const defaults = [
+                    { seatIndex: 0, peerId: "local", name: "1.koltuk", tileCount: 21, opened: false, openedByPairs: false, discardPile: [], roundDelta: 0, totalScore: 0 },
+                    { seatIndex: 1, peerId: "lab-bot-2", name: "2.koltuk", tileCount: 21, opened: false, openedByPairs: false, discardPile: [], roundDelta: 0, totalScore: 0 },
+                    { seatIndex: 2, peerId: "lab-bot-3", name: "3.koltuk", tileCount: 21, opened: false, openedByPairs: false, discardPile: [], roundDelta: 0, totalScore: 0 },
+                    { seatIndex: 3, peerId: "lab-bot-4", name: "4.koltuk", tileCount: 21, opened: false, openedByPairs: false, discardPile: [], roundDelta: 0, totalScore: 0 }
+                ];
+                for (let i = 0; i < 4; i++) {
+                    if (!players[i]) players[i] = defaults[i];
+                    if (!Array.isArray(players[i].discardPile)) players[i].discardPile = [];
+                }
+                maxSeats = Math.max(Number(maxSeats || 0), 4);
+                return players;
+            },
+            getPlayers: function() {
+                return this.ensureFourSeatsForScene();
+            },
+            getTableMelds: function() {
+                if (!Array.isArray(tableMelds)) tableMelds = [];
+                return tableMelds;
+            },
+            getOkeyTile: function() {
+                return okeyTile || null;
+            },
+            renderBoard: function() {
+                if (typeof renderMeldsBoard === "function") renderMeldsBoard();
+                if (typeof renderAllTable === "function") renderAllTable();
+            },
+            applySceneBotOpening: function(seatIndex, meldsToAdd, opts = {}) {
+                const list = this.ensureFourSeatsForScene();
+                const seat = list[seatIndex];
+                if (!seat) return "FAIL: Koltuk " + (seatIndex + 1) + " yok.";
+
+                seat.opened = true;
+                seat.hasOpened = true;
+                seat.openedByPairs = !!opts.isPairs;
+                seat.openedType = opts.isPairs ? "pairs" : "series";
+                seat.openedScore = Math.max(Number(seat.openedScore || 0), Number(opts.totalPoints || 0));
+
+                if (Array.isArray(hasPlayerOpened)) hasPlayerOpened[seatIndex] = true;
+                if (Array.isArray(openedByPairs)) openedByPairs[seatIndex] = !!opts.isPairs;
+
+                const boardMelds = this.getTableMelds();
+                const stamped = meldsToAdd.map((m, idx) => ({
+                    ...m,
+                    id: m.id || ("scene_" + seatIndex + "_" + idx + "_" + Date.now()),
+                    ownerSeat: seatIndex,
+                    ownerName: seat.name || ((seatIndex + 1) + ".koltuk"),
+                    seatIndex
+                }));
+                boardMelds.push(...stamped);
+                seat.melds = Array.isArray(seat.melds) ? seat.melds.concat(stamped) : stamped;
+
+                this.renderBoard();
+                return "OK: " + (seat.name || ((seatIndex + 1) + ".koltuk")) + " (" + stamped.length + " per)";
             },
             makeTile: function(color, number, isFakeOkey) {
                 return {
@@ -3057,7 +3542,7 @@
             }
         }
 
-        function drawFromLeftDiscard() {
+function drawFromLeftDiscard() {
             if (players.length <= 1) return;
             if (!isMyTurn()) {
                 showToast("Sıra sende değil!");
@@ -3067,20 +3552,43 @@
                 showToast("Bu tur zaten taş çektin, şimdi taş atmalısın.");
                 return;
             }
-            const leftSeat = (mySeatIndex - 1 + maxSeats) % maxSeats;
+            const seatCount = (typeof maxSeats === 'number' && maxSeats > 0) ? maxSeats : players.length;
+            const leftSeat = (mySeatIndex - 1 + seatCount) % seatCount;
             const leftPile = players[leftSeat]?.discardPile || [];
             if (leftPile.length === 0) {
                 showToast("Sol tarafında çekilecek taş yok.");
                 return;
             }
 
+            const topTile = leftPile[leftPile.length - 1];
+            if (topTile) {
+                window.__lastLeftTake = {
+                    seatIndex: leftSeat,
+                    tile: topTile,
+                    consumed: false,
+                    at: Date.now()
+                };
+            }
+
             if (netMode === 'host') {
                 processDrawLeft(mySeatIndex);
             } else if (netMode === 'client' && hostConn) {
                 hostConn.send({ type: 'ACTION_DRAW_LEFT' });
+            } else if (netMode === 'solo' && topTile) {
+                const takenTile = leftPile.pop();
+                tookFromLeftTile = takenTile;
+                hasDrawnThisTurn = true;
+                markNewlyDrawn(takenTile);
+                if (typeof placeDrawnTile === 'function') {
+                    placeDrawnTile(takenTile);
+                } else {
+                    rack.push(takenTile);
+                }
+                if (typeof renderSideDiscards === 'function') renderSideDiscards();
+                if (typeof renderRack === 'function') renderRack();
+                if (typeof updateTurnUI === 'function') updateTurnUI();
             }
         }
-
         function updateModeButtonsUI() {
             const modeBtn = document.getElementById('mode-btn');
             if (modeBtn) {
@@ -3156,6 +3664,7 @@
             }
         }
 
+ //************** BILDIRIMLER, SES, CHAT VE KOPRULER *******
         let toastHistory = [];
         let isNotifPopupOpen = false;
         let unreadToastCount = 0;
@@ -3232,13 +3741,24 @@
             );
         }
 
-        function showToast(msg, durationMs = 5000) {
+   //************** BILDIRIMLER, SES, CHAT VE KOPRULER *******
+
+        function showToast(msg, durationMs = 10000) {
             const el = document.getElementById('toast-msg');
             if (el) {
                 el.innerText = msg;
-                el.style.display = 'block';
+                el.style.setProperty('position', 'fixed', 'important');
+                el.style.setProperty('left', '50%', 'important');
+                el.style.setProperty('top', '41%', 'important');
+                el.style.setProperty('right', 'auto', 'important');
+                el.style.setProperty('bottom', 'auto', 'important');
+                el.style.setProperty('transform', 'translate(-50%, -50%)', 'important');
+                el.style.setProperty('z-index', '99990', 'important');
+                el.style.setProperty('text-align', 'center', 'important');
+                el.style.setProperty('display', 'block', 'important');
                 if (toastTimer) clearTimeout(toastTimer);
-                toastTimer = setTimeout(() => { el.style.display = 'none'; }, durationMs);
+                const effectiveMs = Math.max(Number(durationMs) || 0, 10000);
+                toastTimer = setTimeout(() => { el.style.display = 'none'; }, effectiveMs);
             }
 
             if (!isImportantGameAlert(msg)) return;
@@ -3350,6 +3870,41 @@
             }
         }
 
+const OKEY101_RULES = Object.freeze({
+    // İşlek taş / okey atma cezaları
+    playableTilePenalty: 101,
+    actualOkeyPenalty: 101,
+    playableRequiresOpened: false,      // true yaparsan açmamış oyuncuya işlek cezası kesilmez
+    playableIgnorePairOpeners: false,   // true yaparsan çift açan oyuncuya işlek cezası kesilmez
+
+    // Yandan taş alıp el açamadan geri bırakma
+    failedSideOpenPenalty: 101,
+    failedSideOpenReturnToLeft: true,
+
+    // Yandan taş alıp el açma cezası (soldaki/atan oyuncuya)
+    sideOpenSeriesMultiplier: 10,       // taş sayısı * 10
+    sideOpenPairMultiplier: 20,         // taş sayısı * 20
+
+    // El sonu / açmama cezaları
+    unopenedPenalty: 202,
+    unopenedOkeyOrPairFinish: 404,
+    unopenedPairAndOkeyFinish: 808,
+
+    // Siler ödülleri
+    seriesSilerThreshold: 150,
+    pairSilerThreshold: 7,
+    silerBonus: -101,
+
+    // Bitiş bonusları
+    finishNormal: -101,
+    finishSpecial: -202,
+    finishDoubleSpecial: -404,
+
+    // Dinamik açılış barajı (biri açtıkça diğerleri +1 fazla açar)
+    dynamicPairStep: 1,
+    dynamicSeriesStep: 1,
+    maxPairThreshold: 7
+});
         function initGame() {
             resetDragState();
             selectedBlockIds = [];
@@ -3407,14 +3962,29 @@
         }
 
         function isActualOkey(tile) {
-            return !tile.isFakeOkey && okeyTile && tile.color === okeyTile.color && tile.number === okeyTile.number;
+            if (!tile || !okeyTile) return false;
+            if (tile.isFakeOkey) return false;
+            return tile.color === okeyTile.color && tile.number === okeyTile.number;
+        }
+
+        function isIndicatorMatchTile(tile) {
+            const active = Boolean((window.__forceOkeyMode || indicatorBonusClaimed) && indicatorTile);
+            if (!active || !tile || tile.isFakeOkey) return false;
+            return tile.color === indicatorTile.color && tile.number === indicatorTile.number;
         }
 
         function getEffectiveTile(tile) {
+            if (!tile) return { color: '', number: 0, isOkey: false, isIndicatorMatch: false, orig: tile };
             if (tile.isFakeOkey && okeyTile) {
-                return { color: okeyTile.color, number: okeyTile.number, isOkey: false, orig: tile };
+                return { color: okeyTile.color, number: okeyTile.number, isOkey: false, isIndicatorMatch: false, orig: tile };
             }
-            return { color: tile.color, number: tile.number, isOkey: isActualOkey(tile), orig: tile };
+            return {
+                color: tile.color,
+                number: tile.number,
+                isOkey: isActualOkey(tile),
+                isIndicatorMatch: isIndicatorMatchTile(tile),
+                orig: tile
+            };
         }
 
         // Gösterge eşini el başında gösterme kontrolü
@@ -3437,10 +4007,15 @@
             if (!indicatorTile || indicatorBonusClaimed) return;
             const matchIdx = rack.findIndex(t => t && !t.isFakeOkey && t.color === indicatorTile.color && t.number === indicatorTile.number);
             if (matchIdx === -1) return;
+
             indicatorBonusClaimed = true;
-            updateIndicatorBonusBtn();
+            window.__forceOkeyMode = true;
+            if (typeof updateIndicatorBonusBtn === 'function') updateIndicatorBonusBtn();
+
             const myName = players[mySeatIndex]?.name || getPlayerNameInput();
-            pushTableNotice(`${myName}, gösterge eşini (${getColorName(indicatorTile.color)} ${indicatorTile.number}) gösterdi! Çiftlerde Okey yerine geçebilir.`, { broadcast: true, durationMs: 5500 });
+            pushTableNotice(`${myName}, gösterge eşini (${getColorName(indicatorTile.color)} ${indicatorTile.number}) gösterdi! Çift Diz'de gerçek okey gibi sayılır.`, { broadcast: true, durationMs: 5500 });
+
+            if (typeof sortByPairs === 'function') sortByPairs();
         }
 
         function createTileElement(tile, slotIndex) {
@@ -3599,9 +4174,22 @@
             return `<span class="meld-opening-badge">${snap.div3}<small>(${snap.points})</small></span>`;
         }
 
-        function renderMeldsBoard() {
+function renderMeldsBoard() {
             const board = document.getElementById('melds-board');
+            if (!board) return;
             board.innerHTML = '';
+
+            if (!Array.isArray(tableMelds)) {
+                tableMelds = [];
+            } else {
+                for (let i = tableMelds.length - 1; i >= 0; i--) {
+                    const m = tableMelds[i];
+                    if (!m || typeof m !== 'object' || !Array.isArray(m.tiles) || m.tiles.some(t => !t)) {
+                        tableMelds.splice(i, 1);
+                    }
+                }
+            }
+
             if (tableMelds.length === 0) {
                 const ph = document.createElement('div');
                 ph.className = 'melds-placeholder';
@@ -3610,26 +4198,42 @@
                 board.appendChild(ph);
                 return;
             }
+
+            const safePlayers = Array.isArray(players) ? players : [];
             const grid = document.createElement('div');
             grid.className = 'melds-columns-grid';
-            const seatCount = Math.max(players.length, 4);
+            const seatCount = Math.max(
+                safePlayers.length,
+                (typeof maxSeats === 'number' && maxSeats > 0) ? maxSeats : 4,
+                4
+            );
+
             for (let s = 0; s < seatCount; s++) {
                 const col = document.createElement('div');
                 col.className = 'meld-player-col';
-                const pName = players[s]?.name || `Koltuk ${s + 1}`;
-                col.innerHTML = `<div class="meld-player-col-title"><span>${pName}</span>${formatOpeningBadgeHtml(s)}</div>`;
-                const seatMelds = tableMelds.filter(m => m.ownerSeat === s);
+                const pName = safePlayers[s]?.name || `Koltuk ${s + 1}`;
+                const badgeHtml = (typeof formatOpeningBadgeHtml === 'function') ? formatOpeningBadgeHtml(s) : '';
+                col.innerHTML = `<div class="meld-player-col-title"><span>${pName}</span>${badgeHtml}</div>`;
+
+                const seatMelds = tableMelds.filter(m => m && m.ownerSeat === s);
                 const seriesMelds = seatMelds.filter(m => m.type !== 'pair');
                 const pairMelds = seatMelds.filter(m => m.type === 'pair');
+
                 const appendMeldList = (list, targetContainer = col) => {
                     list.forEach(meld => {
+                        if (!meld || !Array.isArray(meld.tiles)) return;
                         const grp = document.createElement('div');
                         grp.className = meld.type === 'pair' ? 'meld-group pair-meld' : 'meld-group';
-                        grp.dataset.meldId = meld.id;
-                        meld.tiles.forEach(t => grp.appendChild(createMeldTileElement(t)));
-                        targetContainer.appendChild(grp);
+                        if (meld.id !== undefined && meld.id !== null) grp.dataset.meldId = meld.id;
+                        meld.tiles.forEach(t => {
+                            if (!t) return;
+                            const tileEl = (typeof createMeldTileElement === 'function') ? createMeldTileElement(t) : null;
+                            if (tileEl) grp.appendChild(tileEl);
+                        });
+                        if (grp.childElementCount > 0) targetContainer.appendChild(grp);
                     });
                 };
+
                 appendMeldList(seriesMelds, col);
                 if (seriesMelds.length > 0 && pairMelds.length > 0) {
                     const spacer = document.createElement('div');
@@ -3641,12 +4245,13 @@
                     const pairGrid = document.createElement('div');
                     pairGrid.className = 'meld-pair-grid';
                     appendMeldList(pairMelds, pairGrid);
-                    col.appendChild(pairGrid);
+                    if (pairGrid.childElementCount > 0) col.appendChild(pairGrid);
                 }
                 grid.appendChild(col);
             }
+
             board.appendChild(grid);
-            fitPcMeldTiles();
+            if (typeof fitPcMeldTiles === 'function') fitPcMeldTiles();
         }
 
         const deckPileEl = document.getElementById('deck-pile');
@@ -3923,7 +4528,7 @@
             return groups;
         }
 
-        function reportPenalty(amount, reason, isInGamePenalty = true) {
+ function reportPenalty(amount, reason, isInGamePenalty = true) {
             if (isInGamePenalty && !isCezali) return;
             if (netMode === 'solo') {
                 penaltyScore += amount;
@@ -3932,9 +4537,11 @@
                     players[0].totalScore += amount;
                 }
                 penaltyHistory.push({
+                    id: 'pen-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
                     player: players[0]?.name || 'Sen',
                     amount: amount,
-                    reason: reason
+                    reason: reason,
+                    at: Date.now()
                 });
                 updateOpenStatusBadge();
                 showToast(`${reason} (${amount > 0 ? '+' + amount : amount})`);
@@ -3999,6 +4606,11 @@
             }
 
             const chosenGroups = modeUsed === 'pair' ? validPairGroups : validSeriesGroups;
+            const treatIndicatorAsOkey = Boolean((window.__forceOkeyMode || indicatorBonusClaimed) && indicatorTile);
+            const isIndicatorMatch = (t) => Boolean(
+                treatIndicatorAsOkey && t && !t.isFakeOkey &&
+                t.color === indicatorTile.color && t.number === indicatorTile.number
+            );
 
             if (hasPlayerOpened && modeUsed === 'pair') {
                 const pairOwner = players.find(p => p && p.openedByPairs);
@@ -4033,7 +4645,7 @@
                     if (pairTileCountAfter === 0 && hasPlayerOpened) {
                         hasDrawnThisTurn = false;
                         updateTurnUI();
-                        const finishedWithOkeyPair = addedTiles.some(t => isActualOkey(t));
+                        const finishedWithOkeyPair = addedTiles.some(t => isActualOkey(t) || isIndicatorMatch(t));
                         const winPts = finishedWithOkeyPair ? -404 : -202;
                         const winMsg = finishedWithOkeyPair
                             ? "Çift açıp Okey işleyerek bitirdi (-404)!"
@@ -4055,13 +4667,15 @@
             }
 
             let usedLeftTileId = null;
+            let usedLeftTileObj = null;
             if (tookFromLeftTile && !hasPlayerOpened) {
-                const usedLeft = chosenGroups.some(grp => grp.some(g => g.tile.id === tookFromLeftTile.id));
-                if (!usedLeft) {
+                const match = chosenGroups.flatMap(grp => grp).find(g => g.tile.id === tookFromLeftTile.id);
+                if (!match) {
                     showToast("Yandan aldığın taşı açtığın perlerin içinde kullanmalısın!");
                     return;
                 }
                 usedLeftTileId = tookFromLeftTile.id;
+                usedLeftTileObj = match.tile;
                 tookFromLeftTile = null;
             }
 
@@ -4089,6 +4703,9 @@
                 const wasAlreadyOpened = hasPlayerOpened;
                 hasPlayerOpened = true;
                 createdMelds.forEach(m => tableMelds.push(m));
+                if (!wasAlreadyOpened && usedLeftTileObj && typeof openedWithDiscard === 'function') {
+                    openedWithDiscard(mySeatIndex, usedLeftTileObj, modeUsed === 'pair');
+                }
                 if (modeUsed === 'pair') {
                     openedByPairs = true;
                     if (players[0]) { players[0].opened = true; players[0].openedByPairs = true; }
@@ -4241,7 +4858,7 @@
             }
         }
 
-        function layOffPairBlockToMeld(meldId) {
+       function layOffPairBlockToMeld(meldId) {
             if (selectedBlockIds.length < 2 || !isMyTurn()) return;
             if (!hasDrawnThisTurn) {
                 showToast("Önce taş çekmelisin!");
@@ -4286,7 +4903,11 @@
                 if (tileCountAfter === 0 && hasPlayerOpened) {
                     hasDrawnThisTurn = false;
                     updateTurnUI();
-                    const finishedWithOkeyPair = addedTiles.some(t => isActualOkey(t));
+                    const treatIndicatorAsOkey = Boolean((window.__forceOkeyMode || indicatorBonusClaimed) && indicatorTile);
+                    const finishedWithOkeyPair = addedTiles.some(t =>
+                        isActualOkey(t) ||
+                        (treatIndicatorAsOkey && t && !t.isFakeOkey && t.color === indicatorTile.color && t.number === indicatorTile.number)
+                    );
                     const winPts = finishedWithOkeyPair ? -404 : -202;
                     const winMsg = finishedWithOkeyPair
                         ? "Çift açıp Okey işleyerek bitirdi (-404)!"
@@ -4306,7 +4927,7 @@
             }
         }
 
-        // 3. İşlek Taş İşleme (Aynı Sırada Her Uçtan En Fazla 2 Taş) ve Okey Alma (Gruplarda 4 Renk Şartı)
+      // 3. İşlek Taş İşleme (Aynı Sırada Her Uçtan En Fazla 2 Taş) ve Okey Alma (Gruplarda 4 Renk Şartı)
         function layOffSingleTileToMeld(srcIdx, meldId) {
             const tile = rack[srcIdx];
             if (!tile) return;
@@ -4327,18 +4948,55 @@
             const meld = tableMelds.find(m => m.id === meldId);
             if (!meld) return;
 
+            const treatIndicatorAsOkey = Boolean((window.__forceOkeyMode || indicatorBonusClaimed) && indicatorTile);
+            const isIndicatorMatch = (t) => Boolean(
+                treatIndicatorAsOkey && t && !t.isFakeOkey &&
+                t.color === indicatorTile.color && t.number === indicatorTile.number
+            );
+
+            const consumeLeftTakeForPenalty = (movedTile, isOkeySwap) => {
+                if (isOkeySwap) return;
+                const info = window.__lastLeftTake || window.__lastDiscardedTile;
+                if (!info || info.consumed || !info.tile) return;
+                const same = (info.tile.id && movedTile.id && info.tile.id === movedTile.id) ||
+                    (info.tile.color === movedTile.color &&
+                     Number(info.tile.number) === Number(movedTile.number) &&
+                     !!info.tile.isFakeOkey === !!movedTile.isFakeOkey);
+                if (!same) return;
+
+                const throwerSeat = (typeof info.seatIndex === 'number') ? info.seatIndex : info.seat;
+                if (typeof throwerSeat !== 'number' || throwerSeat === mySeatIndex) return;
+
+                const isWild = isActualOkey(movedTile) || isIndicatorMatch(movedTile) || Boolean(movedTile.isFakeOkey);
+                const tileNum = isWild
+                    ? (Number(okeyTile?.number) || 0)
+                    : (Number(movedTile.number) || 0);
+                const pen = tileNum * 10;
+
+                info.consumed = true;
+                if (window.__lastLeftTake === info) window.__lastLeftTake = null;
+
+                if (pen > 0 && typeof applyPenalty === 'function') {
+                    applyPenalty(throwerSeat, pen, `Soldan alınıp işlenen taş (${tileNum}x10)`, true);
+                }
+            };
+
             if (meld.type === 'pair') {
                 if (!isActualOkey(tile) && Array.isArray(meld.tiles)) {
                     const effIncoming = getEffectiveTile(tile);
-                    const okeyIdx = meld.tiles.findIndex(t => isActualOkey(t));
+                    let okeyIdx = meld.tiles.findIndex(t => isActualOkey(t));
+                    if (okeyIdx === -1 && treatIndicatorAsOkey) {
+                        okeyIdx = meld.tiles.findIndex(isIndicatorMatch);
+                    }
                     const otherIdx = okeyIdx === 0 ? 1 : 0;
                     const otherTile = meld.tiles[otherIdx];
 
                     if (okeyIdx !== -1 && otherTile) {
                         const effOther = getEffectiveTile(otherTile);
-                        const matchesPair = !effOther.isOkey &&
-                            effOther.color === effIncoming.color &&
-                            effOther.number === effIncoming.number;
+                        const matchesPair =
+                            (!effOther.isOkey &&
+                             effOther.color === effIncoming.color &&
+                             effOther.number === effIncoming.number) || isIndicatorMatch(otherTile);
 
                         if (matchesPair) {
                             const stolenOkey = meld.tiles[okeyIdx];
@@ -4354,7 +5012,7 @@
                                 meld.tiles = newMeldTiles;
                                 renderMeldsBoard();
                                 renderRack();
-                                showToast("Çift perdeki Okey yerine gerçek taş işlendi! Okey taşını eline aldın.");
+                                showToast("Çift perdeki gerçek Okey çekildi! Yerine uygun taşını koydun.");
                             } else if (netMode === 'host') {
                                 processLayOff(mySeatIndex, meldId, newMeldTiles, true, tileCountAfter);
                                 renderRack();
@@ -4398,7 +5056,9 @@
                 }
             }
 
-            // B) Normal başa veya sona ekleme (Serilerde aynı sırada her uçtan en fazla 2 taş)
+            if (!turnLayOffCounts || typeof turnLayOffCounts !== "object") {
+                turnLayOffCounts = {};
+            }
             if (!turnLayOffCounts[meldId]) turnLayOffCounts[meldId] = { start: 0, end: 0 };
             let updatedTiles = null;
             let sideUsed = null;
@@ -4417,6 +5077,24 @@
                 }
                 updatedTiles = [...meld.tiles, tile];
                 sideUsed = 'end';
+            } else {
+                const normColor = (t) => String((typeof getEffectiveTile === 'function' ? getEffectiveTile(t) : t)?.color || '').trim().toLowerCase();
+                const normNum = (t) => Number((typeof getEffectiveTile === 'function' ? getEffectiveTile(t) : t)?.number);
+                const combined = [...meld.tiles, tile];
+                const allSameColor = combined.every(t => normColor(t) === normColor(tile));
+                const sorted = [...combined].sort((a, b) => normNum(a) - normNum(b));
+                const isConsecutive = sorted.every((t, i) => i === 0 || normNum(t) === normNum(sorted[i - 1]) + 1);
+
+                if (allSameColor && isConsecutive && evaluateGroup(sorted) > 0) {
+                    const tileFirst = normNum(tile) < normNum(meld.tiles[0]);
+                    const sideKey = tileFirst ? 'start' : 'end';
+                    if (turnLayOffCounts[meldId][sideKey] >= 2) {
+                        showToast("Bir seriye aynı sırada her uçtan en fazla 2 taş işlenebilir!");
+                        return;
+                    }
+                    updatedTiles = sorted;
+                    sideUsed = sideKey;
+                }
             }
 
             if (updatedTiles) {
@@ -4427,6 +5105,7 @@
 
                 if (netMode === 'solo') {
                     meld.tiles = updatedTiles;
+                    consumeLeftTakeForPenalty(tile, false);
                     renderMeldsBoard();
                     renderRack();
                     showToast("Taş pere işlendi!");
@@ -4434,6 +5113,7 @@
                     processLayOff(mySeatIndex, meldId, updatedTiles, false, tileCountAfter);
                     renderRack();
                 } else if (netMode === 'client' && hostConn) {
+                    consumeLeftTakeForPenalty(tile, false);
                     hostConn.send({ type: 'ACTION_LAY_OFF', meldId, newMeldTiles: updatedTiles, stoleOkey: false, tileCountAfter });
                     renderRack();
                 }
@@ -4490,11 +5170,12 @@
             return { replaced: false };
         }
 
-        function updateThresholdBadge() {
+       function updateThresholdBadge() {
             const thBadge = document.getElementById('threshold-badge');
             if (!thBadge) return;
             const practicalSeries = Math.ceil(currentMinSeriesThreshold / 3);
-            thBadge.innerText = `Baraj: ${practicalSeries} (${currentMinSeriesThreshold}) Seri | ${currentMinPairsThreshold} Çift${lastOpenerText}`;
+            const openerSuffix = lastOpenerText ? ` | ${String(lastOpenerText).trim()}` : '';
+            thBadge.innerText = `Baraj: ${practicalSeries} (${currentMinSeriesThreshold}) Seri | ${currentMinPairsThreshold} Çift${openerSuffix}`;
             if (lastOpenerText) thBadge.classList.add('opened');
             else thBadge.classList.remove('opened');
         }
@@ -4728,28 +5409,65 @@
             calculateRackScore();
         }
 
-        function calculateRackScore() {
+function calculateRackScore() {
             let totalSeriesPoints = 0;
             let totalMedianScore = 0;
             let totalPairs = 0;
             let currentGroup = [];
 
-            function processGroup(grp) {
-                if (grp.length === 0) return;
-                let pts = evaluateGroup(grp);
-                if (pts > 0) {
-                    totalSeriesPoints += pts;
-                    totalMedianScore += Math.floor(pts / 3);
+            function splitGroupIntoMelds(grp) {
+                if (!Array.isArray(grp) || grp.length === 0) return;
+
+                // Önce grubun tamamı geçerli bir per mi kontrol et (3'lü, 4'lü, 5+ seriler)
+                const wholePts = (typeof evaluateGroup === 'function') ? evaluateGroup(grp) : 0;
+                if (wholePts > 0) {
+                    totalSeriesPoints += wholePts;
+                    totalMedianScore += Math.floor(wholePts / 3);
+                    return;
                 }
-                totalPairs += countPairsInGroup(grp);
+
+                // Bitişik yapışmış taşlar varsa (ör. 1-2-3-4-5 + 12), kayan pencereyle en iyi ayrımı bul
+                if (grp.length > 3 && typeof evaluateGroup === 'function') {
+                    let bestPts = 0;
+                    let bestSpan = null;
+
+                    for (let start = 0; start < grp.length; start++) {
+                        for (let end = grp.length; end >= start + 3; end--) {
+                            const sub = grp.slice(start, end);
+                            const pts = evaluateGroup(sub);
+                            if (pts > bestPts) {
+                                bestPts = pts;
+                                bestSpan = { start, end };
+                            }
+                        }
+                    }
+
+                    if (bestSpan && bestPts > 0) {
+                        totalSeriesPoints += bestPts;
+                        totalMedianScore += Math.floor(bestPts / 3);
+                        splitGroupIntoMelds(grp.slice(0, bestSpan.start));
+                        splitGroupIntoMelds(grp.slice(bestSpan.end));
+                        return;
+                    }
+                }
+
+                if (typeof countPairsInGroup === 'function') {
+                    totalPairs += countPairsInGroup(grp);
+                }
             }
 
             for (let i = 0; i < 30; i++) {
-                if (i === 15) { processGroup(currentGroup); currentGroup = []; }
+                if (i === 15) {
+                    splitGroupIntoMelds(currentGroup);
+                    currentGroup = [];
+                }
                 if (rack[i] !== null) currentGroup.push(rack[i]);
-                else { processGroup(currentGroup); currentGroup = []; }
+                else {
+                    splitGroupIntoMelds(currentGroup);
+                    currentGroup = [];
+                }
             }
-            processGroup(currentGroup);
+            splitGroupIntoMelds(currentGroup);
 
             const scoreEl = document.getElementById('score-text');
             const miniScoreEl = document.getElementById('rack-mini-score');
@@ -4777,8 +5495,8 @@
                 if (miniScoreEl) { miniScoreEl.innerText = txt; miniScoreEl.classList.add('record'); }
             } else {
                 const txt = `${seriesText} | ${pairsText}`;
-                if (scoreEl) scoreEl.innerText = txt;
-                if (miniScoreEl) miniScoreEl.innerText = txt;
+                if (scoreEl) { scoreEl.innerText = txt; }
+                if (miniScoreEl) { miniScoreEl.innerText = txt; }
                 if (totalSeriesPoints >= currentMinSeriesThreshold || totalPairs >= currentMinPairsThreshold) {
                     if (scoreEl) scoreEl.classList.add('ready');
                     if (miniScoreEl) miniScoreEl.classList.add('ready');
@@ -4818,61 +5536,96 @@
                 }
             }
         }
-
         function countPairsInGroup(tiles) {
-            if (tiles.length < 2 || tiles.length % 2 !== 0) return 0;
+            if (!Array.isArray(tiles) || tiles.length < 2 || tiles.length % 2 !== 0) return 0;
+            const treatIndicatorAsOkey = Boolean((window.__forceOkeyMode || indicatorBonusClaimed) && indicatorTile);
             let count = 0;
+
             for (let i = 0; i < tiles.length; i += 2) {
-                const e0 = getEffectiveTile(tiles[i]);
-                const e1 = getEffectiveTile(tiles[i + 1]);
-                if (e0.isOkey || e1.isOkey || (e0.color === e1.color && e0.number === e1.number)) count++;
-                else return 0;
+                const raw0 = tiles[i];
+                const raw1 = tiles[i + 1];
+                const e0 = getEffectiveTile(raw0);
+                const e1 = getEffectiveTile(raw1);
+
+                const isInd0 = treatIndicatorAsOkey && raw0 && !raw0.isFakeOkey &&
+                    raw0.color === indicatorTile.color && raw0.number === indicatorTile.number;
+                const isInd1 = treatIndicatorAsOkey && raw1 && !raw1.isFakeOkey &&
+                    raw1.color === indicatorTile.color && raw1.number === indicatorTile.number;
+
+                const isWild0 = Boolean(e0?.isOkey || isInd0);
+                const isWild1 = Boolean(e1?.isOkey || isInd1);
+
+                if (isWild0 || isWild1 || (e0.color === e1.color && e0.number === e1.number)) {
+                    count++;
+                } else {
+                    return 0;
+                }
             }
             return count;
         }
 
-        function evaluateGroup(tiles) {
-            if (tiles.length < 3) return 0;
-            const eff = tiles.map(getEffectiveTile);
-            const nonOkeys = eff.filter(t => !t.isOkey);
+function evaluateGroup(tiles) {
+            if (!Array.isArray(tiles)) return 0;
+            const cleanTiles = tiles.filter(Boolean);
+            if (cleanTiles.length < 3) return 0;
+
+            const eff = cleanTiles.map(getEffectiveTile);
+            const nonOkeys = eff.filter(t => t && !t.isOkey);
             if (nonOkeys.length === 0) return 0;
 
-            if (tiles.length <= 4) {
-                const targetNum = nonOkeys[0].number;
-                const colors = new Set();
-                let validSet = true;
-                for (let t of nonOkeys) {
-                    if (t.number !== targetNum || colors.has(t.color)) { validSet = false; break; }
-                    colors.add(t.color);
+            // Aynı sayı + farklı renk grubu (3 veya 4 taş)
+            if (cleanTiles.length <= 4) {
+                const targetNum = Number(nonOkeys[0].number);
+                if (Number.isFinite(targetNum)) {
+                    const colors = new Set();
+                    let validSet = true;
+                    for (const t of nonOkeys) {
+                        const num = Number(t.number);
+                        const col = String(t.color || '').trim().toLowerCase();
+                        if (!col || num !== targetNum || colors.has(col)) {
+                            validSet = false;
+                            break;
+                        }
+                        colors.add(col);
+                    }
+                    if (validSet) return targetNum * cleanTiles.length;
                 }
-                if (validSet) return targetNum * tiles.length;
             }
 
-            const targetColor = nonOkeys[0].color;
-            if (nonOkeys.every(t => t.color === targetColor)) {
-                const firstNonOkeyIdx = eff.findIndex(t => !t.isOkey);
+            // Aynı renk ardışık seri (artan / azalan, 12-13-1 geçersiz)
+            const targetColor = String(nonOkeys[0].color || '').trim().toLowerCase();
+            if (!targetColor) return 0;
 
-                // Artan sıra (12-13-1 geçersizdir)
-                const startAsc = eff[firstNonOkeyIdx].number - firstNonOkeyIdx;
-                if (startAsc >= 1 && startAsc + tiles.length - 1 <= 13) {
+            if (nonOkeys.every(t => String(t.color || '').trim().toLowerCase() === targetColor)) {
+                const firstNonOkeyIdx = eff.findIndex(t => t && !t.isOkey);
+                const baseNum = Number(eff[firstNonOkeyIdx]?.number);
+                if (!Number.isFinite(baseNum)) return 0;
+
+                const startAsc = baseNum - firstNonOkeyIdx;
+                if (startAsc >= 1 && startAsc + cleanTiles.length - 1 <= 13) {
                     let validAsc = true;
                     let sumAsc = 0;
-                    for (let idx = 0; idx < tiles.length; idx++) {
+                    for (let idx = 0; idx < cleanTiles.length; idx++) {
                         const expected = startAsc + idx;
-                        if (!eff[idx].isOkey && eff[idx].number !== expected) { validAsc = false; break; }
+                        if (!eff[idx].isOkey && Number(eff[idx].number) !== expected) {
+                            validAsc = false;
+                            break;
+                        }
                         sumAsc += expected;
                     }
                     if (validAsc) return sumAsc;
                 }
 
-                // Azalan sıra
-                const startDesc = eff[firstNonOkeyIdx].number + firstNonOkeyIdx;
-                if (startDesc <= 13 && startDesc - (tiles.length - 1) >= 1) {
+                const startDesc = baseNum + firstNonOkeyIdx;
+                if (startDesc <= 13 && startDesc - (cleanTiles.length - 1) >= 1) {
                     let validDesc = true;
                     let sumDesc = 0;
-                    for (let idx = 0; idx < tiles.length; idx++) {
+                    for (let idx = 0; idx < cleanTiles.length; idx++) {
                         const expected = startDesc - idx;
-                        if (!eff[idx].isOkey && eff[idx].number !== expected) { validDesc = false; break; }
+                        if (!eff[idx].isOkey && Number(eff[idx].number) !== expected) {
+                            validDesc = false;
+                            break;
+                        }
                         sumDesc += expected;
                     }
                     if (validDesc) return sumDesc;
@@ -4881,22 +5634,31 @@
             return 0;
         }
 
-        function isTilePlayableOnTable(tile) {
+  function isTilePlayableOnTable(tile) {
             if (!tile || !Array.isArray(tableMelds) || tableMelds.length === 0) return false;
+            if (isActualOkey(tile)) return false;
+
             for (const meld of tableMelds) {
-                if (!meld || meld.type === 'pair' || !Array.isArray(meld.tiles)) continue;
+                if (!meld || !Array.isArray(meld.tiles) || meld.tiles.length === 0) continue;
+                if (meld.type === 'pair' || meld.type === 'pairs') continue;
+                if (meld.type === 'group' && meld.tiles.length >= 4) continue;
+                if (tile.id && meld.tiles.some(t => t && t.id === tile.id)) continue;
+
                 if (evaluateGroup([tile, ...meld.tiles]) > 0) return true;
                 if (evaluateGroup([...meld.tiles, tile]) > 0) return true;
-                if (!isActualOkey(tile)) {
-                    const cloneTiles = meld.tiles.slice();
-                    const res = tryReplaceOkeyInMeld({ tiles: cloneTiles }, tile);
-                    if (res && res.replaced) return true;
+
+                if (typeof tryReplaceOkeyInMeld === 'function') {
+                    const hasOkeyInMeld = meld.tiles.some(t => t && isActualOkey(t));
+                    if (hasOkeyInMeld) {
+                        const res = tryReplaceOkeyInMeld({ tiles: meld.tiles.slice() }, tile);
+                        if (res && res.replaced) return true;
+                    }
                 }
             }
             return false;
         }
 
-        function discardTileByIndex(index, discardSide = 'right') {
+function discardTileByIndex(index, discardSide = 'right') {
             if (index === null || rack[index] === null) return;
             if (!isMyTurn()) {
                 showToast("Sıra sende değil!");
@@ -4932,8 +5694,17 @@
             rack[index] = null;
             turnLayOffCounts = {};
 
+            window.__lastDiscardedTile = {
+                seatIndex: mySeatIndex,
+                tile: discarded,
+                at: Date.now()
+            };
+
             const remainingTiles = rack.filter(t => t !== null);
-            const remainingSum = remainingTiles.reduce((acc, t) => acc + (isActualOkey(t) ? 101 : (t.isFakeOkey ? okeyTile.number : t.number)), 0);
+            const remainingSum = remainingTiles.reduce(
+                (acc, t) => acc + (isActualOkey(t) ? 101 : (t.isFakeOkey ? (okeyTile?.number || 0) : (Number(t.number) || 0))),
+                0
+            );
 
             if (netMode === 'solo') {
                 hasDrawnThisTurn = false;
@@ -4943,14 +5714,18 @@
                 const wasPlayableOnTable = !threwActualOkey && isTilePlayableOnTable(discarded);
                 const didFinishHand = (remainingTiles.length === 0 && hasPlayerOpened);
                 const discardSlot = document.getElementById('discard-slot');
-                discardSlot.innerHTML = '';
-                discardSlot.appendChild(createTileElement(discarded, -1));
+                if (discardSlot) {
+                    discardSlot.innerHTML = '';
+                    discardSlot.appendChild(createTileElement(discarded, -1));
+                }
 
                 if (!didFinishHand && threwActualOkey) {
-                    const _who = getSeatDisplayName(mySeatIndex, true); if (typeof didFinishHand === "undefined" || !didFinishHand) { reportPenalty(101, `${_who}: Gerçek Okey taşını yere attı.`, true);
-                 }} else if (!didFinishHand && wasPlayableOnTable) {
-                    const _who = getSeatDisplayName(mySeatIndex, true); if (typeof didFinishHand === "undefined" || !didFinishHand) { reportPenalty(101, `${_who}: Masaya işlenebilecek işlek taşı yere attı.`, true);
-                 }}
+                    const _who = getSeatDisplayName(mySeatIndex, true);
+                    reportPenalty(101, `${_who}: Gerçek Okey taşını yere attı.`, true);
+                } else if (!didFinishHand && wasPlayableOnTable) {
+                    const _who = getSeatDisplayName(mySeatIndex, true);
+                    reportPenalty(101, `${_who}: Masaya işlenebilecek işlek taşı yere attı.`, true);
+                }
 
                 if (didFinishHand) {
                     const isPairWin = openedByPairs;
@@ -4996,24 +5771,37 @@
             }
         }
 
-        function sortBySeries() {
+function sortBySeries() {
             selectedBlockIds = [];
             lastTileTap = { index: null, time: 0 };
-            hideFlipMenu();
-            let allTiles = rack.filter(t => t !== null);
-            let okeys = allTiles.filter(t => isActualOkey(t));
-            let pool = allTiles.filter(t => !isActualOkey(t));
+            if (typeof hideFlipMenu === 'function') hideFlipMenu();
+
+            const allTiles = rack.filter(t => t !== null);
+            const okeys = allTiles.filter(t => isActualOkey(t));
+            const pool = allTiles.filter(t => !isActualOkey(t));
+            const okeyVal = Number(okeyTile?.number) || 13;
+            const tileKey = (t) => (t && t.id !== undefined && t.id !== null) ? t.id : t;
+            const normColor = (t) => String(getEffectiveTile(t).color || '').trim().toLowerCase();
+            const normNum = (t) => Number(getEffectiveTile(t).number);
+
             let candidates = [];
 
-            for (let color of COLORS) {
-                let colorTiles = pool.filter(t => getEffectiveTile(t).color === color);
-                let byNum = {};
+            const colorList = (Array.isArray(COLORS) && COLORS.length > 0)
+                ? COLORS.map(c => String(c).trim().toLowerCase())
+                : [...new Set(pool.map(normColor).filter(Boolean))];
+
+            // 1. Aynı renk ardışık seri adayları (tüm geçerli alt seriler)
+            for (const color of colorList) {
+                const colorTiles = pool.filter(t => normColor(t) === color);
+                const byNum = {};
                 colorTiles.forEach(t => {
-                    let n = getEffectiveTile(t).number;
+                    const n = normNum(t);
+                    if (!Number.isFinite(n)) return;
                     if (!byNum[n]) byNum[n] = [];
                     byNum[n].push(t);
                 });
-                let nums = Object.keys(byNum).map(Number).sort((a, b) => a - b);
+
+                const nums = Object.keys(byNum).map(Number).sort((a, b) => a - b);
                 let run = [];
                 for (let i = 0; i <= nums.length; i++) {
                     if (i < nums.length && (run.length === 0 || nums[i] === run[run.length - 1] + 1)) {
@@ -5022,10 +5810,15 @@
                         if (run.length >= 3) {
                             for (let start = 0; start <= run.length - 3; start++) {
                                 for (let end = start + 3; end <= run.length; end++) {
-                                    let subRun = run.slice(start, end);
-                                    let tiles = subRun.map(n => byNum[n][0]);
-                                    let pts = subRun.reduce((a, b) => a + b, 0);
-                                    candidates.push({ tiles, points: pts, okeysNeeded: 0 });
+                                    const subRun = run.slice(start, end);
+                                    const tiles = subRun.map(n => byNum[n][0]);
+                                    const pts = subRun.reduce((a, b) => a + b, 0);
+                                    candidates.push({
+                                        tiles,
+                                        points: pts,
+                                        tieScore: pts + tiles.length * 0.001,
+                                        okeysNeeded: 0
+                                    });
                                 }
                             }
                         }
@@ -5034,168 +5827,204 @@
                 }
             }
 
+            // 2. Farklı renk aynı sayı per adayları (3'lü ve 4'lü)
             for (let num = 1; num <= 13; num++) {
-                let sameNum = pool.filter(t => getEffectiveTile(t).number === num);
-                let uniqueByColor = {};
+                const sameNum = pool.filter(t => normNum(t) === num);
+                const uniqueByColor = {};
                 sameNum.forEach(t => {
-                    let c = getEffectiveTile(t).color;
-                    if (!uniqueByColor[c]) uniqueByColor[c] = t;
+                    const c = normColor(t);
+                    if (c && !uniqueByColor[c]) uniqueByColor[c] = t;
                 });
-                let distinctTiles = Object.values(uniqueByColor);
+                const distinctTiles = Object.values(uniqueByColor);
                 if (distinctTiles.length >= 3) {
-                    candidates.push({ tiles: distinctTiles, points: num * distinctTiles.length, okeysNeeded: 0 });
+                    const pts = num * distinctTiles.length;
+                    candidates.push({
+                        tiles: distinctTiles,
+                        points: pts,
+                        tieScore: pts + distinctTiles.length * 0.001,
+                        okeysNeeded: 0
+                    });
                     if (distinctTiles.length === 4) {
                         for (let skip = 0; skip < 4; skip++) {
-                            let sub3 = distinctTiles.filter((_, idx) => idx !== skip);
-                            candidates.push({ tiles: sub3, points: num * 3, okeysNeeded: 0 });
+                            const sub3 = distinctTiles.filter((_, idx) => idx !== skip);
+                            const subPts = num * 3;
+                            candidates.push({
+                                tiles: sub3,
+                                points: subPts,
+                                tieScore: subPts + 3 * 0.001,
+                                okeysNeeded: 0
+                            });
                         }
                     }
                 }
             }
 
+            // 3. Okey destekli adaylar (gerçek puanıyla)
             if (okeys.length >= 1) {
                 for (let num = 1; num <= 13; num++) {
-                    let sameNum = pool.filter(t => getEffectiveTile(t).number === num);
-                    let uniqueByColor = {};
+                    const sameNum = pool.filter(t => normNum(t) === num);
+                    const uniqueByColor = {};
                     sameNum.forEach(t => {
-                        let c = getEffectiveTile(t).color;
-                        if (!uniqueByColor[c]) uniqueByColor[c] = t;
+                        const c = normColor(t);
+                        if (c && !uniqueByColor[c]) uniqueByColor[c] = t;
                     });
-                    let distinct = Object.values(uniqueByColor);
+                    const distinct = Object.values(uniqueByColor);
                     if (distinct.length >= 2) {
                         for (let i = 0; i < distinct.length; i++) {
                             for (let j = i + 1; j < distinct.length; j++) {
-                                candidates.push({ tiles: [distinct[i], distinct[j]], points: num * 3, okeysNeeded: 1, okeyPos: 'end' });
+                                const pts = num * 2 + okeyVal;
+                                candidates.push({
+                                    tiles: [distinct[i], distinct[j]],
+                                    points: pts,
+                                    tieScore: pts + 3 * 0.001,
+                                    okeysNeeded: 1,
+                                    okeyPos: 'end'
+                                });
                             }
                         }
                     }
                 }
-                for (let color of COLORS) {
-                    let colorTiles = pool.filter(t => getEffectiveTile(t).color === color);
-                    let byNum = {};
+                for (const color of colorList) {
+                    const colorTiles = pool.filter(t => normColor(t) === color);
+                    const byNum = {};
                     colorTiles.forEach(t => {
-                        let n = getEffectiveTile(t).number;
+                        const n = normNum(t);
+                        if (!Number.isFinite(n)) return;
                         if (!byNum[n]) byNum[n] = t;
                     });
-                    let nums = Object.keys(byNum).map(Number).sort((a, b) => a - b);
+                    const nums = Object.keys(byNum).map(Number).sort((a, b) => a - b);
                     for (let i = 0; i < nums.length; i++) {
                         for (let j = i + 1; j < nums.length; j++) {
-                            let n1 = nums[i], n2 = nums[j];
+                            const n1 = nums[i], n2 = nums[j];
                             if (n2 - n1 === 1) {
-                                if (n2 < 13) candidates.push({ tiles: [byNum[n1], byNum[n2]], points: n1 + n2 + (n2 + 1), okeysNeeded: 1, okeyPos: 'end' });
-                                else if (n1 > 1) candidates.push({ tiles: [byNum[n1], byNum[n2]], points: (n1 - 1) + n1 + n2, okeysNeeded: 1, okeyPos: 'start' });
+                                if (n2 < 13) {
+                                    const pts = n1 + n2 + okeyVal;
+                                    candidates.push({ tiles: [byNum[n1], byNum[n2]], points: pts, tieScore: pts + 3 * 0.001, okeysNeeded: 1, okeyPos: 'end' });
+                                } else if (n1 > 1) {
+                                    const pts = okeyVal + n1 + n2;
+                                    candidates.push({ tiles: [byNum[n1], byNum[n2]], points: pts, tieScore: pts + 3 * 0.001, okeysNeeded: 1, okeyPos: 'start' });
+                                }
                             } else if (n2 - n1 === 2) {
-                                candidates.push({ tiles: [byNum[n1], byNum[n2]], points: n1 + (n1 + 1) + n2, okeysNeeded: 1, okeyPos: 'middle' });
+                                const pts = n1 + okeyVal + n2;
+                                candidates.push({ tiles: [byNum[n1], byNum[n2]], points: pts, tieScore: pts + 3 * 0.001, okeysNeeded: 1, okeyPos: 'middle' });
                             }
                         }
                     }
                 }
             }
 
-            candidates.sort((a, b) => b.points - a.points);
-            if (candidates.length > 45) candidates = candidates.slice(0, 45);
+            candidates.sort((a, b) => b.tieScore - a.tieScore);
+            if (candidates.length > 120) candidates = candidates.slice(0, 120);
 
             let bestScore = -1;
+            let bestTie = -1;
             let bestSelection = [];
-            function searchBest(idx, usedMask, okeysUsed, currentScore, currentList) {
-                if (currentScore > bestScore) { bestScore = currentScore; bestSelection = [...currentList]; }
+
+            function searchBest(idx, usedMask, okeysUsed, currentScore, currentTie, currentList) {
+                if (currentScore > bestScore || (currentScore === bestScore && currentTie > bestTie)) {
+                    bestScore = currentScore;
+                    bestTie = currentTie;
+                    bestSelection = [...currentList];
+                }
                 if (idx >= candidates.length) return;
+
                 let maxPossible = currentScore;
                 for (let k = idx; k < candidates.length; k++) maxPossible += candidates[k].points;
-                if (maxPossible <= bestScore) return;
+                if (maxPossible < bestScore) return;
 
                 for (let i = idx; i < candidates.length; i++) {
-                    let cand = candidates[i];
+                    const cand = candidates[i];
                     if (okeysUsed + cand.okeysNeeded > okeys.length) continue;
                     let conflict = false;
-                    for (let t of cand.tiles) { if (usedMask.has(t.id)) { conflict = true; break; } }
+                    for (const t of cand.tiles) {
+                        if (usedMask.has(tileKey(t))) { conflict = true; break; }
+                    }
                     if (conflict) continue;
-                    cand.tiles.forEach(t => usedMask.add(t.id));
+
+                    cand.tiles.forEach(t => usedMask.add(tileKey(t)));
                     currentList.push(cand);
-                    searchBest(i + 1, usedMask, okeysUsed + cand.okeysNeeded, currentScore + cand.points, currentList);
+                    searchBest(
+                        i + 1,
+                        usedMask,
+                        okeysUsed + cand.okeysNeeded,
+                        currentScore + cand.points,
+                        currentTie + cand.tieScore,
+                        currentList
+                    );
                     currentList.pop();
-                    cand.tiles.forEach(t => usedMask.delete(t.id));
+                    cand.tiles.forEach(t => usedMask.delete(tileKey(t)));
                 }
             }
-            searchBest(0, new Set(), 0, 0, []);
 
-            let usedIds = new Set();
-            let okeyPool = [...okeys];
-            let readyBlocks = [];
+            searchBest(0, new Set(), 0, 0, 0, []);
+
+            const usedIds = new Set();
+            const okeyPool = [...okeys];
+            const readyBlocks = [];
             bestSelection.sort((a, b) => b.points - a.points);
 
-            for (let sel of bestSelection) {
-                sel.tiles.forEach(t => usedIds.add(t.id));
-                let blockTiles = [...sel.tiles];
+           for (const sel of bestSelection) {
+                const blockTiles = [...sel.tiles];
                 if (sel.okeysNeeded === 1 && okeyPool.length > 0) {
-                    let ok = okeyPool.pop();
+                    const ok = okeyPool.pop();
                     if (sel.okeyPos === 'start') blockTiles.unshift(ok);
                     else if (sel.okeyPos === 'middle') blockTiles.splice(1, 0, ok);
                     else blockTiles.push(ok);
                 }
+                if (typeof evaluateGroup === 'function' && evaluateGroup(blockTiles) <= 0) {
+                    if (sel.okeysNeeded === 1 && blockTiles.length >= 2) {
+                        const okeyIdx = blockTiles.findIndex(t => isActualOkey(t));
+                        if (okeyIdx !== -1) okeyPool.push(blockTiles[okeyIdx]);
+                    }
+                    continue;
+                }
+                blockTiles.forEach(t => usedIds.add(tileKey(t)));
                 readyBlocks.push(blockTiles);
             }
 
-            let stillRem = pool.filter(t => !usedIds.has(t.id));
-            let potentialGroups = [];
-            let remUsed = new Set();
-            function areTilesRelated(tA, tB) {
-                let a = getEffectiveTile(tA), b = getEffectiveTile(tB);
-                if (a.color === b.color && Math.abs(a.number - b.number) >= 1 && Math.abs(a.number - b.number) <= 2) return true;
-                if (a.number === b.number && a.color !== b.color) return true;
-                return false;
+            // searchBest sonrası readyBlocks'u kurduktan sonra, artan pool içinde kalan net perleri ekle:
+            const remainingPool = pool.filter(t => !usedIds.has(tileKey(t)));
+            const extraGroupsByNum = {};
+            for (const t of remainingPool) {
+                const n = normNum(t);
+                const c = normColor(t);
+                if (!Number.isFinite(n) || !c) continue;
+                if (!extraGroupsByNum[n]) extraGroupsByNum[n] = new Map();
+                if (!extraGroupsByNum[n].has(c)) extraGroupsByNum[n].set(c, t);
             }
-            for (let i = 0; i < stillRem.length; i++) {
-                if (remUsed.has(stillRem[i].id)) continue;
-                let component = [stillRem[i]];
-                remUsed.add(stillRem[i].id);
-                let queue = [stillRem[i]];
-                while (queue.length > 0) {
-                    let curr = queue.shift();
-                    for (let j = 0; j < stillRem.length; j++) {
-                        let cand = stillRem[j];
-                        if (remUsed.has(cand.id)) continue;
-                        if (areTilesRelated(curr, cand)) { remUsed.add(cand.id); component.push(cand); queue.push(cand); }
+            for (const [, colorMap] of Object.entries(extraGroupsByNum)) {
+                if (colorMap.size >= 3) {
+                    const grp = Array.from(colorMap.values());
+                    if (typeof evaluateGroup !== 'function' || evaluateGroup(grp) > 0) {
+                        readyBlocks.push(grp);
+                        grp.forEach(t => usedIds.add(tileKey(t)));
                     }
                 }
-                if (component.length >= 2) potentialGroups.push(orderConnectedComponent(component));
-                else remUsed.delete(stillRem[i].id);
             }
 
-            let ungrouped = stillRem.filter(t => !remUsed.has(t.id));
-            let nearReadyTiles = [];
-            let deadTiles = [...okeyPool];
-            for (let t of ungrouped) {
-                let et = getEffectiveTile(t);
-                let isFlexibleNeighbor = false;
-                for (let block of readyBlocks) {
-                    for (let bt of block) {
-                        let ebt = getEffectiveTile(bt);
-                        if (!ebt.isOkey && ebt.color === et.color && Math.abs(ebt.number - et.number) === 1) { isFlexibleNeighbor = true; break; }
-                    }
-                    if (isFlexibleNeighbor) break;
-                }
-                if (isFlexibleNeighbor) nearReadyTiles.push([t]);
-                else deadTiles.push(t);
-            }
-            deadTiles.sort((a, b) => getEffectiveTile(a).number - getEffectiveTile(b).number);
-            placeSmartSeriesOnRack(readyBlocks, nearReadyTiles, potentialGroups, deadTiles);
+            const leftovers = [...okeyPool, ...pool.filter(t => !usedIds.has(tileKey(t)))];
+            leftovers.sort((a, b) => normNum(b) - normNum(a));
+            placeBlocksOnRack(readyBlocks, leftovers);
         }
 
         function orderConnectedComponent(comp) {
-            if (comp.length <= 2) return comp.sort((a, b) => getEffectiveTile(a).number - getEffectiveTile(b).number);
-            comp.sort((a, b) => getEffectiveTile(a).number - getEffectiveTile(b).number);
+            if (!Array.isArray(comp) || comp.length <= 2) {
+                return [...(comp || [])].sort((a, b) => Number(getEffectiveTile(a).number) - Number(getEffectiveTile(b).number));
+            }
+            const tileKey = (t) => (t && t.id !== undefined && t.id !== null) ? t.id : t;
+            comp.sort((a, b) => Number(getEffectiveTile(a).number) - Number(getEffectiveTile(b).number));
             let visited = new Set();
             let result = [];
             let current = comp[0];
-            visited.add(current.id);
+            visited.add(tileKey(current));
             result.push(current);
 
             while (result.length < comp.length) {
                 let ec = getEffectiveTile(current);
                 let bestNext = null, bestPriority = 999;
                 for (let cand of comp) {
-                    if (visited.has(cand.id)) continue;
+                    const key = tileKey(cand);
+                    if (visited.has(key)) continue;
                     let en = getEffectiveTile(cand);
                     let prio = 500;
                     if (en.color === ec.color && en.number - ec.number === 1) prio = 1;
@@ -5205,13 +6034,14 @@
                     else prio = 10 + Math.abs(en.number - ec.number);
                     if (prio < bestPriority) { bestPriority = prio; bestNext = cand; }
                 }
-                if (bestNext) { visited.add(bestNext.id); result.push(bestNext); current = bestNext; }
+                if (bestNext) { visited.add(tileKey(bestNext)); result.push(bestNext); current = bestNext; }
                 else break;
             }
             return result;
         }
 
         function placeSmartSeriesOnRack(readyBlocks, nearReadyTiles, potentialGroups, deadTiles) {
+            const tileKey = (t) => (t && t.id !== undefined && t.id !== null) ? t.id : t;
             const allInputTiles = [
                 ...readyBlocks.flat(),
                 ...potentialGroups.flat(),
@@ -5226,94 +6056,197 @@
                 if (c > 0 && c + block.length > 15) { r++; c = 0; }
                 if (r > 1) break;
                 if (c + block.length <= 15) {
-                    for (const tile of block) { rack[r * 15 + c] = tile; placedIds.add(tile.id); c++; }
+                    for (const tile of block) { rack[r * 15 + c] = tile; placedIds.add(tileKey(tile)); c++; }
                     c++;
                 }
             }
 
-            const topEndCol = (r === 0) ? c : 15;
+            const topEndCol = (r === 0) ? Math.min(c, 15) : 15;
             const nonSeriesBlocks = [...potentialGroups, ...nearReadyTiles];
             const orderedNonSeries = [];
             const seenNonSeries = new Set();
 
             for (const grp of nonSeriesBlocks) {
                 for (const t of grp) {
-                    if (!placedIds.has(t.id) && !seenNonSeries.has(t.id)) { orderedNonSeries.push(t); seenNonSeries.add(t.id); }
+                    const key = tileKey(t);
+                    if (!placedIds.has(key) && !seenNonSeries.has(key)) { orderedNonSeries.push(t); seenNonSeries.add(key); }
                 }
             }
             for (const t of allInputTiles) {
-                if (!placedIds.has(t.id) && !seenNonSeries.has(t.id)) { orderedNonSeries.push(t); seenNonSeries.add(t.id); }
+                const key = tileKey(t);
+                if (!placedIds.has(key) && !seenNonSeries.has(key)) { orderedNonSeries.push(t); seenNonSeries.add(key); }
             }
 
             let bottomCol = (r === 1) ? c : 0;
             while (orderedNonSeries.length > 0 && bottomCol < 15) {
                 const tile = orderedNonSeries.shift();
-                rack[15 + bottomCol] = tile; placedIds.add(tile.id); bottomCol++;
+                rack[15 + bottomCol] = tile; placedIds.add(tileKey(tile)); bottomCol++;
             }
             let topCol = topEndCol;
             while (orderedNonSeries.length > 0 && topCol < 15) {
                 const tile = orderedNonSeries.shift();
-                rack[topCol] = tile; placedIds.add(tile.id); topCol++;
+                rack[topCol] = tile; placedIds.add(tileKey(tile)); topCol++;
             }
             if (orderedNonSeries.length > 0) {
-                const compacted = rack.filter(t => t !== null);
-                for (const t of orderedNonSeries) compacted.push(t);
-                rack.fill(null);
-                for (let idx = 0; idx < Math.min(30, compacted.length); idx++) rack[idx] = compacted[idx];
+                for (let idx = 0; idx < 30 && orderedNonSeries.length > 0; idx++) {
+                    if (rack[idx] === null) {
+                        const tile = orderedNonSeries.shift();
+                        rack[idx] = tile;
+                        placedIds.add(tileKey(tile));
+                    }
+                }
             }
             renderRack();
         }
-
         function sortByPairs() {
             selectedBlockIds = [];
             lastTileTap = { index: null, time: 0 };
-            hideFlipMenu();
-            let allTiles = rack.filter(t => t !== null);
-            let okeys = allTiles.filter(t => isActualOkey(t));
-            let pool = allTiles.filter(t => !isActualOkey(t));
+            if (typeof hideFlipMenu === 'function') hideFlipMenu();
+
+            const allTiles = rack.filter(t => t !== null);
+            const treatIndicatorAsOkey = Boolean((window.__forceOkeyMode || indicatorBonusClaimed) && indicatorTile);
+
+            const isPairWildcard = (t) => {
+                if (!t) return false;
+                if (isActualOkey(t)) return true;
+                return Boolean(
+                    treatIndicatorAsOkey &&
+                    !t.isFakeOkey &&
+                    t.color === indicatorTile.color &&
+                    t.number === indicatorTile.number
+                );
+            };
+
+            const okeys = allTiles.filter(isPairWildcard);
+            const okeyIds = new Set(okeys.map(t => t.id));
+            const pool = allTiles.filter(t => !okeyIds.has(t.id));
+
             pool.sort((a, b) => getEffectiveTile(b).number - getEffectiveTile(a).number);
 
-            let usedIds = new Set();
-            let pairBlocks = [];
+            const usedIds = new Set();
+            const pairBlocks = [];
+
             for (let i = 0; i < pool.length; i++) {
                 if (usedIds.has(pool[i].id)) continue;
-                let t1 = getEffectiveTile(pool[i]);
+                const t1 = getEffectiveTile(pool[i]);
                 for (let j = i + 1; j < pool.length; j++) {
                     if (usedIds.has(pool[j].id)) continue;
-                    let t2 = getEffectiveTile(pool[j]);
+                    const t2 = getEffectiveTile(pool[j]);
                     if (t1.number === t2.number && t1.color === t2.color) {
                         pairBlocks.push([pool[i], pool[j]]);
-                        usedIds.add(pool[i].id); usedIds.add(pool[j].id);
+                        usedIds.add(pool[i].id);
+                        usedIds.add(pool[j].id);
                         break;
                     }
                 }
             }
-            let singles = pool.filter(t => !usedIds.has(t.id));
+
+            const singles = pool.filter(t => !usedIds.has(t.id));
             while (okeys.length > 0 && singles.length > 0) {
                 pairBlocks.push([singles.shift(), okeys.pop()]);
             }
+
             placeBlocksOnRack(pairBlocks, [...okeys, ...singles]);
         }
 
-        function placeBlocksOnRack(blocks, leftovers) {
-            rack.fill(null);
-            let currentRow = 0, currentCol = 0;
-            for (let block of blocks) {
-                if (currentCol + block.length > 15) { currentRow++; currentCol = 0; }
-                if (currentRow > 1) break;
-                for (let tile of block) { rack[currentRow * 15 + currentCol] = tile; currentCol++; }
-                currentCol++;
+        function placeBlocksOnRack(blocks, leftovers = []) {
+            const cols = 15;
+            const totalSlots = Array.isArray(rack) && rack.length >= 30 ? rack.length : 30;
+            if (!Array.isArray(rack)) {
+                rack = new Array(totalSlots).fill(null);
+            } else {
+                rack.length = totalSlots;
+                rack.fill(null);
             }
-            if (leftovers.length > 0) {
-                if (currentRow === 0 && leftovers.length <= 15) { currentRow = 1; currentCol = 0; }
-                let remainingLeftovers = [...leftovers];
-                while (remainingLeftovers.length > 0 && currentRow < 2) {
-                    if (currentCol >= 15) { currentRow++; currentCol = 0; continue; }
-                    if (rack[currentRow * 15 + currentCol] === null) rack[currentRow * 15 + currentCol] = remainingLeftovers.shift();
-                    currentCol++;
+
+            const tileKey = (t) => (t && t.id !== undefined && t.id !== null) ? t.id : t;
+            const rows = [new Array(cols).fill(null), new Array(cols).fill(null)];
+            const rowCols = [0, 0];
+            const hasBlocksInRow = [false, false];
+            const placedKeys = new Set();
+
+            const safeBlocks = Array.isArray(blocks)
+                ? blocks.filter(b => Array.isArray(b) && b.length > 0)
+                : [];
+
+            const unplacedBlocks = [];
+
+            // 1. Önce per bloklarını (3'lü, 4'lü, 5+ seriler) bozmadan üst/alt satıra yerleştir
+            for (const block of safeBlocks) {
+                let placed = false;
+                for (let r = 0; r < 2; r++) {
+                    let col = rowCols[r];
+                    if (col > 0 && col < cols) col += 1; // bloklar arası 1 boşluk
+                    if (col + block.length <= cols) {
+                        for (let i = 0; i < block.length; i++) {
+                            const tile = block[i];
+                            rows[r][col + i] = tile;
+                            if (tile) placedKeys.add(tileKey(tile));
+                        }
+                        rowCols[r] = col + block.length;
+                        hasBlocksInRow[r] = true;
+                        placed = true;
+                        break;
+                    }
+                }
+                if (!placed) unplacedBlocks.push(block);
+            }
+
+            // 2. Sığmayan blok taşları + artıkları topla
+            const overflowTiles = [];
+            for (const block of unplacedBlocks) {
+                for (const tile of block) {
+                    if (tile && !placedKeys.has(tileKey(tile))) overflowTiles.push(tile);
                 }
             }
-            renderRack();
+            for (const tile of (Array.isArray(leftovers) ? leftovers : [])) {
+                if (tile && !placedKeys.has(tileKey(tile))) overflowTiles.push(tile);
+            }
+
+            // 3. Per bulunan satırların sonuna 1 ayırıcı boşluk bırakıp artıkları yerleştir
+            for (let r = 0; r < 2; r++) {
+                if (hasBlocksInRow[r] && rowCols[r] < cols) {
+                    rowCols[r] += 1;
+                }
+            }
+
+            const writeOrder = [1, 0]; // önce alt satır, sığmazsa üst satır
+            let overflowIdx = 0;
+
+            for (const r of writeOrder) {
+                while (overflowIdx < overflowTiles.length && rowCols[r] < cols) {
+                    const tile = overflowTiles[overflowIdx++];
+                    if (!tile || placedKeys.has(tileKey(tile))) continue;
+                    rows[r][rowCols[r]] = tile;
+                    placedKeys.add(tileKey(tile));
+                    rowCols[r] += 1;
+                }
+            }
+
+            // Hâlâ taş kaldıysa (ör. 30'a yakın taş varsa) kalan null yuvalara sıkıştır
+            if (overflowIdx < overflowTiles.length) {
+                for (let r = 0; r < 2 && overflowIdx < overflowTiles.length; r++) {
+                    for (let i = 0; i < cols && overflowIdx < overflowTiles.length; i++) {
+                        const tile = overflowTiles[overflowIdx];
+                        if (!tile || placedKeys.has(tileKey(tile))) {
+                            overflowIdx++;
+                            continue;
+                        }
+                        if (rows[r][i] === null) {
+                            rows[r][i] = tile;
+                            placedKeys.add(tileKey(tile));
+                            overflowIdx++;
+                        }
+                    }
+                }
+            }
+
+            for (let i = 0; i < cols; i++) {
+                rack[i] = rows[0][i];
+                rack[cols + i] = rows[1][i];
+            }
+
+            if (typeof renderRack === 'function') renderRack();
         }
 
         function updateDeckCount() {
@@ -5439,8 +6372,24 @@
             }
         }
 
+ const resetLeftTakeTracker = () => {
+            window.__lastLeftTake = null;
+            if (typeof tookFromLeftTile !== 'undefined') tookFromLeftTile = false;
+        };
+
+        const resolveSelectedSeatCount = () => {
+            const sel = document.getElementById('seat-count-select');
+            const optSeats = parseInt(sel?.selectedOptions?.[0]?.dataset?.seats || '', 10);
+            if (Number.isFinite(optSeats) && optSeats >= 3) return optSeats;
+            const cfgSeats = parseInt(window.__botCfg?.seats || '', 10);
+            if (Number.isFinite(cfgSeats) && cfgSeats >= 3) return cfgSeats;
+            const parsed = parseInt(sel?.value, 10);
+            return Number.isFinite(parsed) && parsed > 0 ? parsed : 4;
+        };
+
         window.startSoloPractice = function () {
             if (typeof cleanupPeer === 'function') cleanupPeer();
+            resetLeftTakeTracker();
             netMode = 'solo'; maxSeats = 1; mySeatIndex = 0;
             const myName = typeof getPlayerNameInput === 'function' ? getPlayerNameInput() : 'Oyuncu';
             players = [{ seatIndex: 0, peerId: 'local', name: myName, tileCount: 22, opened: false, openedByPairs: false, discardPile: [], roundDelta: 0, totalScore: 0 }];
@@ -5452,8 +6401,9 @@
         window.createOnlineRoom = function () {
             if (typeof Peer === 'undefined') { alert('PeerJS yüklenemedi.'); return; }
             if (typeof cleanupPeer === 'function') cleanupPeer();
+            resetLeftTakeTracker();
             netMode = 'host';
-            maxSeats = parseInt(document.getElementById('seat-count-select')?.value, 10) || 4;
+            maxSeats = resolveSelectedSeatCount();
             mySeatIndex = 0;
             roomCode = typeof generateRoomCode === 'function' ? generateRoomCode() : Math.random().toString(36).substring(2, 6).toUpperCase();
             const hostName = typeof getPlayerNameInput === 'function' ? getPlayerNameInput() : 'Host';
@@ -5487,6 +6437,7 @@
             const code = (document.getElementById('join-code-input')?.value || '').trim().toUpperCase();
             if (code.length < 4) { showToast?.('Lütfen 4 haneli oda kodunu gir.'); return; }
             if (typeof cleanupPeer === 'function') cleanupPeer();
+            resetLeftTakeTracker();
             netMode = 'client'; roomCode = code;
             const myName = typeof getPlayerNameInput === 'function' ? getPlayerNameInput() : 'Oyuncu';
             const statusEl = document.getElementById('lobby-status-text');
@@ -5505,32 +6456,109 @@
         if (typeof createRackSlots === 'function') createRackSlots();
     </script>
 
+<script>
+(function(){
+  const ensureBtnInLobby = () => {
+    const lobby =
+      document.getElementById("lobby-modal") ||
+      document.querySelector('[id*="lobby"], [class*="lobby-modal"], [class*="room-modal"]') ||
+      Array.from(document.querySelectorAll("div")).find(el => el.textContent && el.textContent.includes("Oda Kur (Host)"));
+    if (!lobby) return null;
 
+    if (getComputedStyle(lobby).position === "static") {
+      lobby.style.position = "relative";
+    }
 
+    let btn = document.getElementById("mabedSceneCornerBtn");
+    if (!btn) {
+      btn = document.createElement("button");
+      btn.id = "mabedSceneCornerBtn";
+      btn.type = "button";
+      btn.textContent = "sahne";
+      btn.title = "Sahne Kurucu";
+      btn.style.cssText =
+        "position:absolute;right:10px;bottom:10px;z-index:20;padding:1px 6px;" +
+        "font-size:10px;line-height:1.25;background:rgba(17,22,27,.82);" +
+        "color:#94a3b8;border:1px solid #334155;border-radius:4px;cursor:pointer;opacity:.85;";
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const url = new URL(location.href);
+        url.searchParams.set("lab", "scene");
+        location.href = url.toString();
+      });
+    }
+    if (btn.parentElement !== lobby) lobby.appendChild(btn);
+    return { lobby, btn };
+  };
 
+  const syncCornerVisibility = () => {
+    const pack = ensureBtnInLobby();
+    if (!pack) return;
+    const { lobby, btn } = pack;
+
+    const lobbyVisible = getComputedStyle(lobby).display !== "none" && getComputedStyle(lobby).visibility !== "hidden";
+    const started =
+      (Array.isArray(window.players) && window.players.some(p => p && (Number(p.tileCount) > 0 || (Array.isArray(p.hand) && p.hand.length > 0)))) ||
+      (typeof window.hostTurnHasDrawn === "boolean" && window.hostTurnHasDrawn) ||
+      (Array.isArray(window.tableMelds) && window.tableMelds.length > 0);
+
+    btn.style.display = (lobbyVisible && !started) ? "inline-block" : "none";
+  };
+
+  const boot = () => {
+    syncCornerVisibility();
+    setInterval(syncCornerVisibility, 500);
+  };
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot, { once: true });
+  else boot();
+})();
+</script>
 
 <!-- MABED_V15_LAB_LINK_START -->
-<div id="mabedLabPanel" style="position:fixed;right:12px;bottom:12px;z-index:99999;background:#11161b;color:#f1f5f9;border:1px solid #475569;border-radius:10px;padding:10px;width:304px;font:12px/1.35 system-ui,sans-serif;box-shadow:0 12px 30px rgba(0,0,0,.5);display:none;">
+<div id="mabedLabPanel" style="position:fixed;right:12px;bottom:12px;z-index:99999;background:#11161b;color:#f1f5f9;border:1px solid #475569;border-radius:10px;padding:10px;width:336px;font:12px/1.35 system-ui,sans-serif;box-shadow:0 12px 30px rgba(0,0,0,.5);display:none;">
   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
     <strong id="mabedLabTitle">Lab</strong>
     <button id="mabedLabClose" type="button" style="background:#334155;color:#fff;border:0;border-radius:6px;padding:2px 8px;cursor:pointer;">X</button>
   </div>
+
+  <!-- SAHNE KURUCU -->
   <div id="mabedLabSceneGrid" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
     <button type="button" data-lab="putLeftTile" style="padding:6px;border:0;border-radius:6px;background:#2563eb;color:#fff;cursor:pointer;">Sol Yuvaya Tas</button>
     <button type="button" data-lab="takeLeftTile" style="padding:6px;border:0;border-radius:6px;background:#0284c7;color:#fff;cursor:pointer;">Soldan Tas Al</button>
+
     <button type="button" data-lab="putPlayableInRack" style="padding:6px;border:0;border-radius:6px;background:#d97706;color:#fff;cursor:pointer;">Islek Tas</button>
     <button type="button" data-lab="putOkeyInRack" style="padding:6px;border:0;border-radius:6px;background:#dc2626;color:#fff;cursor:pointer;">Okey Koy</button>
+    <button type="button" data-lab="putFakeOkeyInRack" style="grid-column:1 / -1;padding:6px;border:0;border-radius:6px;background:#9a3412;color:#fff;cursor:pointer;">Sahte Okey Koy</button>
+
     <button type="button" data-lab="putOkeyMeld" style="grid-column:1 / -1;padding:6px;border:0;border-radius:6px;background:#7c3aed;color:#fff;cursor:pointer;">Okeyli Per Kur</button>
     <button type="button" data-lab="prepare101" style="grid-column:1 / -1;padding:6px;border:0;border-radius:6px;background:#059669;color:#fff;cursor:pointer;">101 Seri Ac Hazirla</button>
+
+    <button type="button" data-lab="bot1Open5Pairs" style="padding:6px;border:0;border-radius:6px;background:#0f766e;color:#fff;cursor:pointer;">Bot1 5'li Cift Ac</button>
+    <button type="button" data-lab="bot1Open101Series" style="padding:6px;border:0;border-radius:6px;background:#1d4ed8;color:#fff;cursor:pointer;">Bot1 101 Seri Ac</button>
+    <button type="button" data-lab="bot2OpenOkeyMeld" style="padding:6px;border:0;border-radius:6px;background:#6d28d9;color:#fff;cursor:pointer;">Bot2 Okeyli Per Ac</button>
+    <button type="button" data-lab="bot3OpenOkeyPairs" style="padding:6px;border:0;border-radius:6px;background:#be185d;color:#fff;cursor:pointer;">Bot3 Okeyli Cift Ac</button>
+
     <button type="button" data-lab="runLeftNoOpenDiscard" style="grid-column:1 / -1;padding:6px;border:0;border-radius:6px;background:#b91c1c;color:#fff;cursor:pointer;">Soldan Al -> Acamadan At (+101)</button>
+    <button type="button" data-lab="clearLog" style="grid-column:1 / -1;padding:5px;border:0;border-radius:6px;background:#334155;color:#fff;cursor:pointer;">Log Temizle</button>
   </div>
+
+  <!-- KURAL & CEZA TEST (DOGRUDAN PENALTY) -->
   <div id="mabedLabTestGrid" style="display:none;grid-template-columns:1fr 1fr;gap:6px;">
-    <button type="button" data-lab="pen101" style="padding:6px;border:0;border-radius:6px;background:#dc2626;color:#fff;cursor:pointer;">Ceza (+101)</button>
+    <button type="button" data-lab="penBadOpen" style="padding:6px;border:0;border-radius:6px;background:#dc2626;color:#fff;cursor:pointer;">Hatali Acma (+101)</button>
+    <button type="button" data-lab="penThrowOkey" style="padding:6px;border:0;border-radius:6px;background:#b91c1c;color:#fff;cursor:pointer;">Okey Atma (+101)</button>
+    <button type="button" data-lab="penThrowPlayable" style="padding:6px;border:0;border-radius:6px;background:#ea580c;color:#fff;cursor:pointer;">Islek Atma (+101)</button>
+    <button type="button" data-lab="penOkeyStolen" style="padding:6px;border:0;border-radius:6px;background:#9333ea;color:#fff;cursor:pointer;">Okey Alindi (+101)</button>
+    <button type="button" data-lab="penFeedSeries9" style="padding:6px;border:0;border-radius:6px;background:#d97706;color:#fff;cursor:pointer;">9 ile Acti (+90)</button>
+    <button type="button" data-lab="penFeedPair9" style="padding:6px;border:0;border-radius:6px;background:#b45309;color:#fff;cursor:pointer;">9 Cift Acti (+180)</button>
+    <button type="button" data-lab="siler101" style="padding:6px;border:0;border-radius:6px;background:#0284c7;color:#fff;cursor:pointer;">Siler (-101)</button>
     <button type="button" data-lab="win101" style="padding:6px;border:0;border-radius:6px;background:#059669;color:#fff;cursor:pointer;">Bitir (-101)</button>
-    <button type="button" data-lab="win202" style="padding:6px;border:0;border-radius:6px;background:#0d9488;color:#fff;cursor:pointer;">Okey Bitir (-202)</button>
-    <button type="button" data-lab="openBoard" style="padding:6px;border:0;border-radius:6px;background:#334155;color:#fff;cursor:pointer;">Skor / Dokum</button>
+    <button type="button" data-lab="win202" style="padding:6px;border:0;border-radius:6px;background:#0d9488;color:#fff;cursor:pointer;">Okey/Elden (-202)</button>
+    <button type="button" data-lab="win404" style="padding:6px;border:0;border-radius:6px;background:#0f766e;color:#fff;cursor:pointer;">Elden+Okey (-404)</button>
+    <button type="button" data-lab="openBoard" style="grid-column:1 / -1;padding:6px;border:0;border-radius:6px;background:#334155;color:#fff;cursor:pointer;">Skor / Dokum</button>
   </div>
-  <div id="mabedLabLog" style="margin-top:8px;padding:6px;background:#090d10;border-radius:6px;color:#7dd3fc;max-height:92px;overflow:auto;white-space:pre-wrap;">URL parametresiyle aktif.</div>
+
+  <div id="mabedLabLog" style="margin-top:8px;padding:6px;background:#090d10;border-radius:6px;color:#7dd3fc;max-height:115px;overflow:auto;white-space:pre-line;">URL parametresiyle aktif.</div>
 </div>
 <script>
 (function(){
@@ -5560,26 +6588,318 @@
   panel.style.display = "block";
   document.getElementById("mabedLabClose").onclick = () => { panel.style.display = "none"; };
 
+  const SEAT_LABELS = ["Host", "Bot1", "Bot2", "Bot3"];
+  const rand3 = () => Math.floor(Math.random() * 900 + 100);
+
+  const makeTile = (color, number, opts = {}) => ({
+    id: `lab_${rand3()}_${color}_${number}_${Math.random().toString(36).slice(2, 7)}`,
+    color,
+    number: Number(number),
+    isOkey: !!opts.isOkey,
+    isFakeOkey: !!opts.isFakeOkey,
+    isFaceDown: false
+  });
+
+  const getOkeySpec = () => {
+    const lab = window.__mabedLab;
+    const rawOkey = (lab && typeof lab.getOkeyTile === "function")
+      ? lab.getOkeyTile()
+      : (window.okeyTile || window.currentOkey || null);
+    if (rawOkey && rawOkey.color && rawOkey.number) {
+      return { color: rawOkey.color, number: Number(rawOkey.number) };
+    }
+    return { color: "yellow", number: 11 };
+  };
+
+  const syncSeatLabels = (lab) => {
+    const seats = (lab && typeof lab.getPlayers === "function") ? lab.getPlayers() : null;
+    if (!Array.isArray(seats)) return seats;
+    SEAT_LABELS.forEach((label, idx) => {
+      if (seats[idx]) seats[idx].name = label;
+    });
+    return seats;
+  };
+
+  const redrawBoard = () => {
+    for (const fnName of ["renderMeldsBoard", "renderAllTable", "renderAll", "renderBoard", "renderSeats", "updateUI"]) {
+      if (typeof window[fnName] === "function") {
+        try { window[fnName](); } catch (_) {}
+      }
+    }
+  };
+
+  const COLORS = ["red", "blue", "black", "yellow"];
+  const playablePoolState = { signature: "", used: new Set() };
+
+  const collectTableMeldsForLab = (lab) => {
+    const list = [];
+    const direct = (lab && typeof lab.getTableMelds === "function")
+      ? lab.getTableMelds()
+      : (Array.isArray(window.tableMelds) ? window.tableMelds : (Array.isArray(window.melds) ? window.melds : null));
+    if (Array.isArray(direct)) list.push(...direct);
+
+    const players = (lab && typeof lab.getPlayers === "function") ? lab.getPlayers() : (window.players || []);
+    if (Array.isArray(players)) {
+      players.forEach(p => {
+        if (Array.isArray(p?.melds)) list.push(...p.melds);
+      });
+    }
+    return list;
+  };
+
+  const buildPlayableCandidates = (melds) => {
+    const candidates = [];
+    const seen = new Set();
+    const pushCand = (color, number, isOkey = false, reason = "") => {
+      const n = Number(number);
+      if (!color || !Number.isFinite(n) || n < 1 || n > 13) return;
+      const key = `${color}:${n}:${isOkey ? 1 : 0}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      candidates.push({ color, number: n, isOkey, key, reason });
+    };
+
+    (melds || []).forEach(meld => {
+      const tiles = Array.isArray(meld?.tiles) ? meld.tiles : [];
+      if (!tiles.length || meld?.type === "pair") return;
+
+      tiles.forEach(t => {
+        if (t && t.isOkey && t.color && t.number) {
+          pushCand(t.color, t.number, false, "okey-swap");
+        }
+      });
+
+      const realTiles = tiles.filter(t => t && !t.isOkey && !t.isFakeOkey && t.color && Number.isFinite(Number(t.number)));
+      if (!realTiles.length) return;
+
+      const nums = realTiles.map(t => Number(t.number));
+      const minN = Math.min(...nums);
+      const maxN = Math.max(...nums);
+      const colors = new Set(realTiles.map(t => String(t.color).toLowerCase()));
+
+      if (meld?.type === "group" || (colors.size >= 2 && minN === maxN)) {
+        COLORS.forEach(c => {
+          if (!colors.has(c)) pushCand(c, minN, false, "grup-eksik-renk");
+        });
+      } else {
+        const baseColor = String(realTiles[0].color).toLowerCase();
+        if (minN - 1 >= 1) pushCand(baseColor, minN - 1, false, "seri-sol-uc");
+        if (maxN + 1 <= 13) pushCand(baseColor, maxN + 1, false, "seri-sag-uc");
+      }
+    });
+
+    return candidates;
+  };
+
+  const putDynamicPlayableInRack = (lab) => {
+    const melds = collectTableMeldsForLab(lab);
+    const candidates = buildPlayableCandidates(melds);
+
+    if (!candidates.length) {
+      return (typeof lab.putPlayableInRack === "function")
+        ? lab.putPlayableInRack()
+        : "FAIL: Masada islek aday bulunamadi.";
+    }
+
+    const sig = melds.map(m => `${m.id || ""}:${(m.tiles || []).length}`).join("|");
+    if (playablePoolState.signature !== sig) {
+      playablePoolState.signature = sig;
+      playablePoolState.used.clear();
+    }
+
+    let next = candidates.find(c => !playablePoolState.used.has(c.key));
+    if (!next) {
+      playablePoolState.used.clear();
+      next = candidates[0];
+    }
+    playablePoolState.used.add(next.key);
+
+    const tile = makeTile(next.color, next.number, { isOkey: next.isOkey });
+    if (typeof lab.putInRack === "function") {
+      const slot = lab.putInRack(tile);
+      redrawBoard();
+      return `Islek tas (${next.color} ${next.number}, ${next.reason}) slot ${slot}'a kondu [${playablePoolState.used.size}/${candidates.length}].`;
+    }
+    if (typeof lab.putPlayableInRack === "function") {
+      return lab.putPlayableInRack(tile);
+    }
+    return "FAIL: putInRack bulunamadi.";
+  };
+
+  const readEngineSnapshot = (lab) => {
+    const players = (lab && typeof lab.getPlayers === "function") ? lab.getPlayers() : (window.players || []);
+    const melds = (lab && typeof lab.getTableMelds === "function") ? lab.getTableMelds() : (window.tableMelds || []);
+    const okey = (lab && typeof lab.getOkeyTile === "function") ? lab.getOkeyTile() : (window.okeyTile || null);
+    const scores = Array.isArray(players)
+      ? players.map((p, i) => `${p?.name || `K${i}`}:${p?.totalScore ?? 0}(d:${p?.roundDelta ?? 0})`).join(" | ")
+      : "yok";
+    return `melds=${Array.isArray(melds) ? melds.length : 0} | okey=${okey ? `${okey.color}:${okey.number}` : "yok"} | ${scores}`;
+  };
+
+  const putFakeOkeyInRack = (lab) => {
+    const spec = getOkeySpec();
+    const fakeTile = makeTile(spec.color, spec.number, { isOkey: false, isFakeOkey: true });
+    if (typeof lab.putInRack === "function") {
+      const slot = lab.putInRack(fakeTile);
+      redrawBoard();
+      return `Istakaya Sahte Okey (${spec.color} ${spec.number}, joker degil) kondu (slot ${slot}).`;
+    }
+    return "FAIL: putInRack bulunamadi.";
+  };
+
+  const applySeatOpening = (seatIndex, kind) => {
+    const lab = window.__mabedLab;
+    syncSeatLabels(lab);
+
+    const okeySpec = getOkeySpec();
+    const okeyTile = () => makeTile(okeySpec.color, okeySpec.number, { isOkey: true });
+    const seatLabel = SEAT_LABELS[seatIndex] || `${seatIndex + 1}.koltuk`;
+
+    let meldsToAdd = [];
+    let isPairs = false;
+    let totalPoints = 0;
+
+    if (kind === "bot1_5_pairs") {
+      isPairs = true;
+      const pairs = [
+        ["red", 2], ["blue", 5], ["black", 8], ["yellow", 10], ["red", 12]
+      ];
+      meldsToAdd = pairs.map(([c, n]) => ({
+        id: `meld_b1_p_${c}_${n}_${Date.now()}`,
+        type: "pair",
+        tiles: [makeTile(c, n), makeTile(c, n)]
+      }));
+      totalPoints = 5;
+    } else if (kind === "bot1_101_series") {
+      meldsToAdd = [
+        {
+          id: `meld_b1_s1_${Date.now()}`,
+          type: "run",
+          tiles: [
+            makeTile("red", 7), makeTile("red", 8), makeTile("red", 9),
+            makeTile("red", 10), makeTile("red", 11), makeTile("red", 12), makeTile("red", 13)
+          ]
+        },
+        {
+          id: `meld_b1_s2_${Date.now()}`,
+          type: "run",
+          tiles: [makeTile("blue", 7), makeTile("blue", 8), makeTile("blue", 9), makeTile("blue", 10)]
+        }
+      ];
+      totalPoints = 104;
+    } else if (kind === "bot2_okey_meld") {
+      meldsToAdd = [
+        {
+          id: `meld_b2_ok_${Date.now()}`,
+          type: "run",
+          tiles: [makeTile("black", 6), okeyTile(), makeTile("black", 8), makeTile("black", 9)]
+        }
+      ];
+      totalPoints = 30;
+    } else if (kind === "bot3_okey_pairs") {
+      isPairs = true;
+      const pairs = [
+        [okeyTile(), makeTile("yellow", 7)],
+        [makeTile("red", 9), makeTile("red", 9)],
+        [makeTile("blue", 11), makeTile("blue", 11)],
+        [makeTile("black", 4), makeTile("black", 4)],
+        [makeTile("yellow", 6), makeTile("yellow", 6)]
+      ];
+      meldsToAdd = pairs.map((tiles, idx) => ({
+        id: `meld_b3_p_${idx}_${Date.now()}`,
+        type: "pair",
+        tiles
+      }));
+      totalPoints = 5;
+    }
+
+    if (lab && typeof lab.applySceneBotOpening === "function") {
+      const res = lab.applySceneBotOpening(seatIndex, meldsToAdd, { isPairs, totalPoints });
+      syncSeatLabels(lab);
+      redrawBoard();
+      return res;
+    }
+
+    const seats = syncSeatLabels(lab);
+    if (!seats || !seats[seatIndex]) {
+      return `FAIL: ${seatLabel} bulunamadi (seats/players yok).`;
+    }
+    const seat = seats[seatIndex];
+    seat.opened = true;
+    seat.hasOpened = true;
+    seat.openedByPairs = isPairs;
+    seat.openedType = isPairs ? "pairs" : "series";
+    seat.openedScore = Math.max(Number(seat.openedScore || 0), totalPoints);
+    seat.melds = Array.isArray(seat.melds) ? seat.melds.concat(meldsToAdd) : meldsToAdd;
+
+    const targetMelds = (lab && typeof lab.getTableMelds === "function")
+      ? lab.getTableMelds()
+      : (Array.isArray(window.tableMelds) ? window.tableMelds : (Array.isArray(window.melds) ? window.melds : null));
+    if (targetMelds) {
+      targetMelds.push(...meldsToAdd.map(m => ({ ...m, seatIndex, ownerName: seatLabel })));
+    }
+
+    redrawBoard();
+    return `${seatLabel} acti (${kind}, ${meldsToAdd.length} per).`;
+  };
+
+  const labHistory = [];
+  const appendLog = (msg) => {
+    labHistory.unshift(`[${new Date().toLocaleTimeString("tr-TR")}] ${msg}`);
+    if (labHistory.length > 14) labHistory.length = 14;
+    const el = document.getElementById("mabedLabLog");
+    if (el) el.textContent = labHistory.join("\n");
+  };
+
+  const runAction = (act, lab) => {
+    if (act === "putLeftTile") return lab.putLeftTile();
+    if (act === "takeLeftTile") return lab.takeLeftTile();
+    if (act === "putPlayableInRack") return putDynamicPlayableInRack(lab);
+    if (act === "putOkeyInRack") return lab.putOkeyInRack();
+    if (act === "putFakeOkeyInRack") return putFakeOkeyInRack(lab);
+    if (act === "putOkeyMeld") return lab.putOkeyMeld();
+    if (act === "prepare101") return lab.prepare101();
+    if (act === "bot1Open5Pairs") return applySeatOpening(1, "bot1_5_pairs");
+    if (act === "bot1Open101Series") return applySeatOpening(1, "bot1_101_series");
+    if (act === "bot2OpenOkeyMeld") return applySeatOpening(2, "bot2_okey_meld");
+    if (act === "bot3OpenOkeyPairs") return applySeatOpening(3, "bot3_okey_pairs");
+    if (act === "runLeftNoOpenDiscard") return lab.runLeftNoOpenDiscard();
+
+    // Dogrudan penalty testleri
+    if (act === "penBadOpen") { lab.penalty(101, "Hatali acma", true); return "+101 yazildi."; }
+    if (act === "penThrowOkey") { lab.penalty(101, "Okey atma", true); return "+101 yazildi."; }
+    if (act === "penThrowPlayable") { lab.penalty(101, "Islek tas atma", true); return "+101 yazildi."; }
+    if (act === "penOkeyStolen") { lab.penalty(101, "Yerdeki okey alindi", true); return "+101 yazildi."; }
+    if (act === "penFeedSeries9") { lab.penalty(90, "Attigin 9 ile puan acildi", true); return "+90 yazildi."; }
+    if (act === "penFeedPair9") { lab.penalty(180, "Attigin 9 ile cift acildi", true); return "+180 yazildi."; }
+    if (act === "siler101") { lab.penalty(-101, "Siler odulu", false); return "-101 yazildi."; }
+    if (act === "win101") { lab.penalty(-101, "Normal bitis", false); return "-101 yazildi."; }
+    if (act === "win202") { lab.penalty(-202, "Okey/Elden bitis", false); return "-202 yazildi."; }
+    if (act === "win404") { lab.penalty(-404, "Elden+Okey bitis", false); return "-404 yazildi."; }
+    if (act === "openBoard") { lab.openBoard(); return "Tabela acildi."; }
+    return null;
+  };
+
   panel.addEventListener("click", (e) => {
     const act = e.target && e.target.getAttribute("data-lab");
     if (!act) return;
     const lab = window.__mabedLab;
-    const out = (msg) => { const el = document.getElementById("mabedLabLog"); if (el) el.textContent = msg; };
-    if (act === "putLeftTile") out(lab.putLeftTile());
-    else if (act === "takeLeftTile") out(lab.takeLeftTile());
-    else if (act === "putPlayableInRack") out(lab.putPlayableInRack());
-    else if (act === "putOkeyInRack") out(lab.putOkeyInRack());
-    else if (act === "putOkeyMeld") out(lab.putOkeyMeld());
-    else if (act === "prepare101") out(lab.prepare101());
-    else if (act === "runLeftNoOpenDiscard") out(lab.runLeftNoOpenDiscard());
-    else if (act === "pen101") { lab.penalty(101, "Test ceza (+101)", true); out("+101 yazildi."); }
-    else if (act === "win101") { lab.penalty(-101, "Test bitis (-101)", false); out("-101 yazildi."); }
-    else if (act === "win202") { lab.penalty(-202, "Test okey bitis (-202)", false); out("-202 yazildi."); }
-    else if (act === "openBoard") { lab.openBoard(); out("Tabela acildi."); }
+    if (!lab) {
+      appendLog("FAIL: window.__mabedLab bulunamadi.");
+      return;
+    }
+    if (act === "clearLog") {
+      labHistory.length = 0;
+      const el = document.getElementById("mabedLabLog");
+      if (el) el.textContent = "";
+      return;
+    }
+    const res = runAction(act, lab);
+    if (res !== null) appendLog(`${act} -> ${res} | ${readEngineSnapshot(lab)}`);
   });
 })();
 </script>
 <!-- MABED_V15_LAB_LINK_END -->
+<script src="./mabed_v15_bots.js"></script>
 </body>
 </html>
-
