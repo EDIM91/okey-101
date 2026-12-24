@@ -363,24 +363,36 @@
 
         /* Üst Bildirim Çubuğu */
         #toast-msg {
-            display: none;
-            position: fixed;
-            top: 46px;
-            left: 50%;
-            transform: translateX(-50%);
-            background: rgba(25, 25, 25, 0.96);
-            color: #fff;
-            border: 1.5px solid #ffd54f;
-            padding: 6px 14px;
-            border-radius: 20px;
-            font-size: 12px;
-            font-weight: bold;
-            z-index: 6000;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.5);
-            max-width: 92vw;
-            text-align: center;
-            pointer-events: none;
-        }
+    display: none;
+    position: fixed;
+    top: 46px;
+    left: 50%;
+    transform: translateX(-50%);
+    align-items: center;
+    gap: 10px;
+    background: rgba(25, 25, 25, 0.96);
+    color: #fff;
+    border: 1.5px solid #ffd54f;
+    padding: 6px 10px 6px 14px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: bold;
+    z-index: 6000;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+    max-width: 92vw;
+    text-align: center;
+    pointer-events: auto;
+}
+#toast-msg .toast-close-btn {
+    background: transparent;
+    border: none;
+    color: #ffd54f;
+    font-size: 15px;
+    line-height: 1;
+    cursor: pointer;
+    padding: 0 2px;
+    pointer-events: auto;
+}
 
         /* Orta Masa Düzeni */
         .table-wrapper {
@@ -680,6 +692,22 @@
 
         .fake-okey { color: #6a1b9a; font-size: clamp(7px, 2vw, 11px); }
         .fake-okey .tile-dot { background-color: #6a1b9a; }
+
+/* Sarı/Turuncu taşların rakamını ve alt noktasını Zümrüt Yeşili (#0f8a3c) yap */
+.tile.color-yellow,
+.tile.color-green,
+.color-yellow,
+.color-green {
+    color: #0f8a3c !important;
+}
+
+.tile.color-yellow .tile-dot,
+.tile.color-green .tile-dot,
+.color-yellow .tile-dot,
+.color-green .tile-dot {
+    color: #0f8a3c !important;
+    background-color: #0f8a3c !important;
+}
 
         /* Ters Çevir Baloncuğu */
         #flip-menu {
@@ -3796,39 +3824,58 @@ function drawFromLeftDiscard() {
             );
         }
 
-   //************** BILDIRIMLER, SES, CHAT VE KOPRULER *******
+   function showToast(msg, durationMs = 10000) {
+        const el = document.getElementById('toast-msg');
+        if (el) {
+            el.textContent = '';
 
-        function showToast(msg, durationMs = 10000) {
-            const el = document.getElementById('toast-msg');
-            if (el) {
-                el.innerText = msg;
-                el.style.setProperty('position', 'fixed', 'important');
-                el.style.setProperty('left', '50%', 'important');
-                el.style.setProperty('top', '41%', 'important');
-                el.style.setProperty('right', 'auto', 'important');
-                el.style.setProperty('bottom', 'auto', 'important');
-                el.style.setProperty('transform', 'translate(-50%, -50%)', 'important');
-                el.style.setProperty('z-index', '99990', 'important');
-                el.style.setProperty('text-align', 'center', 'important');
-                el.style.setProperty('display', 'block', 'important');
-                if (toastTimer) clearTimeout(toastTimer);
-                const effectiveMs = Math.max(Number(durationMs) || 0, 10000);
-                toastTimer = setTimeout(() => { el.style.display = 'none'; }, effectiveMs);
-            }
+            const msgSpan = document.createElement('span');
+            msgSpan.textContent = String(msg ?? '');
 
-            if (!isImportantGameAlert(msg)) return;
+            const closeBtn = document.createElement('button');
+            closeBtn.type = 'button';
+            closeBtn.className = 'toast-close-btn';
+            closeBtn.setAttribute('aria-label', 'Kapat');
+            closeBtn.textContent = '×';
+            closeBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                if (toastTimer) {
+                    clearTimeout(toastTimer);
+                    toastTimer = null;
+                }
+                el.style.setProperty('display', 'none', 'important');
+            });
 
-            const now = new Date();
-            const timeStr = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
-            const last = toastHistory[toastHistory.length - 1];
-            if (!last || last.text !== msg || last.time !== timeStr) {
-                toastHistory.push({ text: msg, time: timeStr });
-                if (toastHistory.length > 50) toastHistory.shift();
-                if (!isNotifPopupOpen) unreadToastCount++;
-                updateNotifBtnBadge();
-                if (isNotifPopupOpen) renderNotifPopupMessages();
-            }
+            el.appendChild(msgSpan);
+            el.appendChild(closeBtn);
+
+            el.style.setProperty('position', 'fixed', 'important');
+            el.style.setProperty('left', '50%', 'important');
+            el.style.setProperty('top', '41%', 'important');
+            el.style.setProperty('right', 'auto', 'important');
+            el.style.setProperty('bottom', 'auto', 'important');
+            el.style.setProperty('transform', 'translate(-50%, -50%)', 'important');
+            el.style.setProperty('z-index', '99990', 'important');
+            el.style.setProperty('text-align', 'center', 'important');
+            el.style.setProperty('display', 'flex', 'important');
+            if (toastTimer) clearTimeout(toastTimer);
+            const effectiveMs = Math.max(Number(durationMs) || 0, 10000);
+            toastTimer = setTimeout(() => { el.style.setProperty('display', 'none', 'important'); }, effectiveMs);
         }
+
+        if (!isImportantGameAlert(msg)) return;
+
+        const now = new Date();
+        const timeStr = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+        const last = toastHistory[toastHistory.length - 1];
+        if (!last || last.text !== msg || last.time !== timeStr) {
+            toastHistory.push({ text: msg, time: timeStr });
+            if (toastHistory.length > 50) toastHistory.shift();
+            if (!isNotifPopupOpen) unreadToastCount++;
+            updateNotifBtnBadge();
+            if (isNotifPopupOpen) renderNotifPopupMessages();
+        }
+    }
 
         function resetDragState() {
             dragState.active = false;
