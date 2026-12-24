@@ -2710,14 +2710,33 @@ function processLayOff(seatIdx, meldId, newMeldTiles, stoleOkey, tileCountAfter)
 
         function processPairLayOff(seatIdx, meldId, addedTiles, tileCountAfter) {
             if (seatIdx !== currentTurnSeat || !hostTurnHasDrawn || !Array.isArray(addedTiles)) return;
-            const meld = tableMelds.find(m => m && m.id === meldId && m.type === 'pair');
-            const owner = meld ? players[meld.ownerSeat] : null;
             const p = players[seatIdx];
-            if (!meld || !owner || !owner.openedByPairs || !p || !p.opened) return;
+            if (!p || !p.opened) return;
             if (countPairsInGroup(addedTiles) === 0 || addedTiles.length % 2 !== 0) return;
 
-            const targetOwnerSeat = resolvePairLayOffOwnerSeat(seatIdx);
-            const targetOwner = players[targetOwnerSeat] || p;
+            const pairMelds = Array.isArray(tableMelds)
+                ? tableMelds.filter(m => m && m.type === 'pair')
+                : [];
+            let meld = meldId ? pairMelds.find(m => m.id === meldId) : null;
+
+            const resolvedSeat = (typeof resolvePairLayOffOwnerSeat === 'function')
+                ? resolvePairLayOffOwnerSeat(seatIdx)
+                : seatIdx;
+
+            if (!meld && pairMelds.length > 0) {
+                meld = pairMelds.find(m => Number(m.ownerSeat) === Number(resolvedSeat)) || pairMelds[0];
+            }
+
+            const ownerSeat = meld ? Number(meld.ownerSeat) : Number(resolvedSeat);
+            const owner = (Array.isArray(players) && players[ownerSeat])
+                || players.find(pl => pl && Number(pl.seatIndex) === ownerSeat)
+                || null;
+
+            const hasValidPairOwner = Boolean(owner && (owner.openedByPairs || owner.hasOpenedPairs));
+            if (!meld && !hasValidPairOwner) return;
+
+            const targetOwnerSeat = hasValidPairOwner ? ownerSeat : resolvedSeat;
+            const targetOwner = (Array.isArray(players) && players[targetOwnerSeat]) || owner || p;
             tableMelds.push({
                 id: 'meld-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
                 ownerSeat: targetOwnerSeat,
@@ -3664,21 +3683,57 @@ function drawFromLeftDiscard() {
             }
         }
 
- //************** BILDIRIMLER, SES, CHAT VE KOPRULER *******
+//************** BILDIRIMLER, SES, CHAT VE KOPRULER *******
         let toastHistory = [];
         let isNotifPopupOpen = false;
         let unreadToastCount = 0;
 
+        function applyNotifTxtLayout(modal, listEl) {
+            if (modal) {
+                const card = modal.firstElementChild;
+                modal.style.setProperty('align-items', 'center', 'important');
+                modal.style.setProperty('justify-content', 'center', 'important');
+                if (card instanceof HTMLElement) {
+                    card.style.setProperty('width', 'fit-content', 'important');
+                    card.style.setProperty('min-width', '280px', 'important');
+                    card.style.setProperty('max-width', '94vw', 'important');
+                    card.style.setProperty('max-height', '80vh', 'important');
+                }
+            }
+            if (listEl) {
+                listEl.style.setProperty('display', 'flex', 'important');
+                listEl.style.setProperty('flex-direction', 'column', 'important');
+                listEl.style.setProperty('gap', '2px', 'important');
+                listEl.style.setProperty('padding', '6px 8px', 'important');
+                listEl.style.setProperty('width', 'auto', 'important');
+                listEl.style.setProperty('max-width', '92vw', 'important');
+                listEl.style.setProperty('max-height', '62vh', 'important');
+                listEl.style.setProperty('overflow-x', 'auto', 'important');
+                listEl.style.setProperty('overflow-y', 'auto', 'important');
+                listEl.style.setProperty('background', 'rgba(9, 14, 18, 0.92)', 'important');
+                listEl.style.setProperty('border-radius', '6px', 'important');
+            }
+        }
+
         function renderNotifPopupMessages() {
+            const modal = document.getElementById('notif-popup-modal');
             const listEl = document.getElementById('notif-popup-messages');
             if (!listEl) return;
+            applyNotifTxtLayout(modal, listEl);
+
             if (toastHistory.length === 0) {
-                listEl.innerHTML = '<div style="color:#90a4ae; text-align:center; margin-top:45px;">Henüz bildirim yok.</div>';
+                listEl.innerHTML = '<div style="color:#90a4ae; font:11px/1.4 ui-monospace,Consolas,monospace; white-space:nowrap; padding:12px 16px;">Henüz bildirim yok.</div>';
                 return;
             }
             listEl.innerHTML = toastHistory.map(item => {
-                const safeText = item.text.replace(/</g, '&lt;').replace(/>/g, '&gt;');
-                return `<div class="chat-msg-item"><div class="chat-msg-meta">${item.time}</div><div>${safeText}</div></div>`;
+                const safeText = String(item.text || '').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\s+/g, ' ').trim();
+                const safeTime = String(item.time || '').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                return (
+                    `<div style="display:block; width:max-content; min-width:100%; padding:2px 6px; margin:0; background:transparent; border:0; border-radius:0; color:#dbe7ee; font:11px/1.35 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; white-space:nowrap;">` +
+                    `<span style="color:#7dd3fc; margin-right:6px;">[${safeTime}]</span>` +
+                    `<span>${safeText}</span>` +
+                    `</div>`
+                );
             }).join('');
             listEl.scrollTop = listEl.scrollHeight;
         }
@@ -4612,14 +4667,42 @@ function renderMeldsBoard() {
                 t.color === indicatorTile.color && t.number === indicatorTile.number
             );
 
-            if (hasPlayerOpened && modeUsed === 'pair') {
-                const pairOwner = players.find(p => p && p.openedByPairs);
-                const targetMeld = (pairOwner && tableMelds.find(m => m && m.type === 'pair' && m.ownerSeat === pairOwner.seatIndex))
-                    || tableMelds.find(m => m && m.type === 'pair');
+           if (hasPlayerOpened && modeUsed === 'pair') {
+                const pairOwnerIdx = Array.isArray(players)
+                    ? players.findIndex(p => p && (p.openedByPairs || p.hasOpenedPairs))
+                    : -1;
+                const pairOwner = pairOwnerIdx >= 0 ? players[pairOwnerIdx] : null;
+                const ownerSeat = (pairOwner && typeof pairOwner.seatIndex === 'number')
+                    ? pairOwner.seatIndex
+                    : (pairOwnerIdx >= 0 ? pairOwnerIdx : -1);
+
+                const pairMelds = Array.isArray(tableMelds)
+                    ? tableMelds.filter(m => m && m.type === 'pair')
+                    : [];
+
+                let targetMeld = (ownerSeat >= 0
+                    ? pairMelds.find(m => Number(m.ownerSeat) === Number(ownerSeat))
+                    : null) || pairMelds[0] || null;
+
+                if (!targetMeld && netMode !== 'solo') {
+                    const fallbackSeat = (typeof resolvePairLayOffOwnerSeat === 'function')
+                        ? resolvePairLayOffOwnerSeat(mySeatIndex)
+                        : (ownerSeat >= 0 ? ownerSeat : mySeatIndex);
+                    const fallbackOwner = (Array.isArray(players) && players[fallbackSeat]) || pairOwner || null;
+                    if (fallbackOwner || fallbackSeat >= 0) {
+                        targetMeld = {
+                            id: null,
+                            ownerSeat: fallbackSeat,
+                            ownerName: fallbackOwner?.name || ((fallbackSeat + 1) + '.koltuk')
+                        };
+                    }
+                }
+
                 if (!targetMeld && netMode !== 'solo') {
                     showToast("Çift işlemek için çift açan oyuncunun çift alanı bulunamadı.");
                     return;
                 }
+
                 const addedTiles = chosenGroups.flatMap(grp => grp.map(g => g.tile));
                 if (countPairsInGroup(addedTiles) === 0 || addedTiles.length % 2 !== 0) {
                     showToast("İndirilecek geçerli çift bulunamadı.");
@@ -4630,8 +4713,11 @@ function renderMeldsBoard() {
                 chosenIndices.forEach(i => { rack[i] = null; });
                 selectedBlockIds = [];
                 const pairTileCountAfter = rack.filter(t => t !== null).length;
+
                 if (netMode === 'solo') {
-                    const targetOwnerSeat = resolvePairLayOffOwnerSeat(mySeatIndex);
+                    const targetOwnerSeat = (typeof resolvePairLayOffOwnerSeat === 'function')
+                        ? resolvePairLayOffOwnerSeat(mySeatIndex)
+                        : (ownerSeat >= 0 ? ownerSeat : mySeatIndex);
                     const targetOwner = players[targetOwnerSeat] || players[mySeatIndex];
                     tableMelds.push({
                         id: 'meld-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
