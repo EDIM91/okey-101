@@ -2563,7 +2563,7 @@ function applyPenalty(seatIndex, amount, reason, isInGamePenalty = true) {
             broadcastGameState();
         }
 
-        function processDrawLeft(seatIdx) {
+     function processDrawLeft(seatIdx) {
             if (seatIdx !== currentTurnSeat || hostTurnHasDrawn) return;
             const leftSeat = (seatIdx - 1 + maxSeats) % maxSeats;
             const leftPile = players[leftSeat].discardPile;
@@ -2591,6 +2591,7 @@ function applyPenalty(seatIndex, amount, reason, isInGamePenalty = true) {
                 wasPlayable: matchedDiscard ? !!matchedDiscard.wasPlayable : false,
                 revertedDiscardPenalty: false,
                 meldPenaltyApplied: false,
+                appliedSidePen: 0,
                 consumed: false,
                 at: Date.now()
             };
@@ -2598,7 +2599,7 @@ function applyPenalty(seatIndex, amount, reason, isInGamePenalty = true) {
             // Seçenek C: Yandan alınan taş işlekse veya Okey ise atanın cezası geri alınıp sayı x çarpan uygulanır
             if (matchedDiscard) {
                 const revertPen = -OKEY101_RULES.playableTilePenalty;
-                const sideMult = OKEY101_RULES.sideOpenSeriesMultiplier;
+                const sideMult = OKEY101_RULES.sideOpenSeriesMultiplier ?? 10;
                 if (matchedDiscard.wasOkey) {
                     const okeyNum = okeyTile?.number || 0;
                     const okeyPen = okeyNum * sideMult;
@@ -2607,6 +2608,7 @@ function applyPenalty(seatIndex, amount, reason, isInGamePenalty = true) {
                         applyPenalty(fromSeat, okeyPen, `Atılan Okey ${players[seatIdx].name} tarafından alındı (${okeyNum}×${sideMult})`, true);
                         window.__lastLeftTake.revertedDiscardPenalty = true;
                         window.__lastLeftTake.meldPenaltyApplied = true;
+                        window.__lastLeftTake.appliedSidePen = okeyPen;
                     }
                     lastDiscardInfo = null;
                 } else if (matchedDiscard.wasPlayable) {
@@ -2617,6 +2619,7 @@ function applyPenalty(seatIndex, amount, reason, isInGamePenalty = true) {
                         applyPenalty(fromSeat, sidePen, `İşlek ${tileNum} taşı ${players[seatIdx].name} tarafından alındı (${tileNum}×${sideMult})`, true);
                         window.__lastLeftTake.revertedDiscardPenalty = true;
                         window.__lastLeftTake.meldPenaltyApplied = true;
+                        window.__lastLeftTake.appliedSidePen = sidePen;
                     }
                     lastDiscardInfo = null;
                 }
@@ -2634,7 +2637,7 @@ function applyPenalty(seatIndex, amount, reason, isInGamePenalty = true) {
             broadcastGameState(`${players[seatIdx].name}, ${players[leftSeat].name}'in taşını aldı.`);
         }
 
- function processOpenHand(seatIdx, newMelds, modeUsed, totalVal, tileCountAfter, usedLeftTileId = null) {
+        function processOpenHand(seatIdx, newMelds, modeUsed, totalVal, tileCountAfter, usedLeftTileId = null) {
             if (seatIdx !== currentTurnSeat || !hostTurnHasDrawn) return;
             const p = players[seatIdx];
             if (!p || !Array.isArray(newMelds) || !newMelds.length) return;
@@ -2647,7 +2650,9 @@ function applyPenalty(seatIndex, amount, reason, isInGamePenalty = true) {
             if (!wasAlreadyOpened && modeUsed === 'pair' && totalVal < currentMinPairsThreshold) return;
             if (!wasAlreadyOpened) captureOpeningSnapshotIfNeeded(seatIdx, modeUsed, totalVal);
 
-            // Kural: Sağınızdaki oyuncu sizin attığınız taşı alıp onunla elini açarsa ceza size yazılır (puan: 10x, çift: 20x)
+            const sideMult = OKEY101_RULES.sideOpenSeriesMultiplier ?? 10;
+
+            // Kural: Sağınızdaki oyuncu sizin attığınız taşı alıp onunla elini açarsa ceza size yazılır (sayı × 10)
             if (!wasAlreadyOpened && lastDiscardInfo && lastDiscardInfo.tile) {
                 const seatCount = (Array.isArray(players) && players.length > 0) ? players.length : maxSeats;
                 const leftSeat = (seatIdx - 1 + seatCount) % seatCount;
@@ -2658,14 +2663,27 @@ function applyPenalty(seatIndex, amount, reason, isInGamePenalty = true) {
                         ? (okeyTile && typeof okeyTile.number === 'number' ? okeyTile.number : lastDiscardInfo.tile.number)
                         : lastDiscardInfo.tile.number;
                     const tileNum = Number(rawNum) || 0;
-                    const mult = modeUsed === 'pair' ? 20 : 10;
-                    const pen = tileNum * mult;
+                    const pen = tileNum * sideMult;
                     applyPenalty(leftSeat, pen, `Attığı ${tileNum} taşıyla ${p.name} ${modeUsed === 'pair' ? 'çift' : 'puan'} açtı (+${pen})`, true);
                     lastDiscardInfo = null;
-                    if (window.__lastLeftTake && window.__lastLeftTake.tile?.id === usedLeftTileId) {
-                        window.__lastLeftTake.consumed = true;
-                        window.__lastLeftTake.meldPenaltyApplied = true;
+                    if (window.__lastLeftTake && window.__lastLeftTake.tile?.id === lastDiscardInfo?.tile?.id) {
+                        window.__lastLeftTake = null;
                     }
+                }
+            } else if (window.__lastLeftTake && !window.__lastLeftTake.consumed && !window.__lastLeftTake.meldPenaltyApplied) {
+                const info = window.__lastLeftTake;
+                const usedWithMeld = (usedLeftTileId && info.tile?.id === usedLeftTileId) ||
+                    newMelds.some(m => Array.isArray(m.tiles) && m.tiles.some(t => t && t.id === info.tile?.id));
+                if (usedWithMeld && typeof info.seatIndex === 'number' && info.seatIndex !== seatIdx && players[info.seatIndex]) {
+                    const isWild = isActualOkey(info.tile) || info.tile?.isFakeOkey;
+                    const tileNum = isWild ? (Number(okeyTile?.number) || 0) : (Number(info.tile?.number) || 0);
+                    const pen = tileNum * sideMult;
+                    info.consumed = true;
+                    info.meldPenaltyApplied = true;
+                    if (pen > 0) {
+                        applyPenalty(info.seatIndex, pen, `Soldan alınıp açılan taş (${tileNum}×${sideMult})`, true);
+                    }
+                    window.__lastLeftTake = null;
                 }
             }
 
@@ -2717,7 +2735,7 @@ function applyPenalty(seatIndex, amount, reason, isInGamePenalty = true) {
                 const isElden = !wasAlreadyOpened && nobodyOpenedBefore;
                 const bonus = (isElden || p.openedByPairs) ? -202 : -101;
                 const label = isElden ? "Elden bitirdi (-202)!" : (p.openedByPairs ? "Çift açıp bitirdi (-202)!" : "Elini bitirdi (-101)!");
-               applyPenalty(seatIdx, bonus, label, false);
+                applyPenalty(seatIdx, bonus, label, false);
                 pendingRoundEnd = true;
                 triggerRoundEndPenalties(seatIdx, `${p.name} ELİ BİTİRDİ!`, p.name, {
                     isElden,
@@ -2729,7 +2747,7 @@ function applyPenalty(seatIndex, amount, reason, isInGamePenalty = true) {
             broadcastGameState(toastMsg);
         }
 
-function processLayOff(seatIdx, meldId, newMeldTiles, stoleOkey, tileCountAfter) {
+        function processLayOff(seatIdx, meldId, newMeldTiles, stoleOkey, tileCountAfter) {
             if (seatIdx !== currentTurnSeat || !hostTurnHasDrawn) return;
             let meld = tableMelds.find(m => m && m.id === meldId);
             if (!meld && typeof meldId === 'number' && tableMelds[meldId]) {
@@ -2764,11 +2782,12 @@ function processLayOff(seatIdx, meldId, newMeldTiles, stoleOkey, tileCountAfter)
                 if (matchedTile && typeof info.seatIndex === 'number' && info.seatIndex !== seatIdx && players[info.seatIndex]) {
                     const isWild = isActualOkey(matchedTile) || matchedTile.isFakeOkey;
                     const tileNum = isWild ? (Number(okeyTile?.number) || 0) : (Number(matchedTile.number) || 0);
-                    const pen = tileNum * 10;
+                    const sideMult = OKEY101_RULES.sideOpenSeriesMultiplier ?? 10;
+                    const pen = tileNum * sideMult;
                     info.consumed = true;
                     info.meldPenaltyApplied = true;
                     if (pen > 0) {
-                        applyPenalty(info.seatIndex, pen, `Soldan alınıp işlenen taş (${tileNum}×10)`, true);
+                        applyPenalty(info.seatIndex, pen, `Soldan alınıp işlenen taş (${tileNum}×${sideMult})`, true);
                     }
                     window.__lastLeftTake = null;
                 }
@@ -2776,6 +2795,7 @@ function processLayOff(seatIdx, meldId, newMeldTiles, stoleOkey, tileCountAfter)
 
             broadcastGameState(toastMsg);
         }
+
         function resolvePairLayOffOwnerSeat(seatIdx) {
             const selfOpenedPairs = players[seatIdx] && players[seatIdx].opened && players[seatIdx].openedByPairs;
             if (selfOpenedPairs) return seatIdx;
@@ -2830,6 +2850,24 @@ function processLayOff(seatIdx, meldId, newMeldTiles, stoleOkey, tileCountAfter)
                 tiles: addedTiles
             });
             p.tileCount = tileCountAfter;
+
+            if (window.__lastLeftTake && !window.__lastLeftTake.consumed && !window.__lastLeftTake.meldPenaltyApplied) {
+                const info = window.__lastLeftTake;
+                const matchedTile = addedTiles.find(t => t && t.id === info.tile?.id);
+                if (matchedTile && typeof info.seatIndex === 'number' && info.seatIndex !== seatIdx && players[info.seatIndex]) {
+                    const isWild = isActualOkey(matchedTile) || matchedTile.isFakeOkey;
+                    const tileNum = isWild ? (Number(okeyTile?.number) || 0) : (Number(matchedTile.number) || 0);
+                    const sideMult = OKEY101_RULES.sideOpenSeriesMultiplier ?? 10;
+                    const pen = tileNum * sideMult;
+                    info.consumed = true;
+                    info.meldPenaltyApplied = true;
+                    if (pen > 0) {
+                        applyPenalty(info.seatIndex, pen, `Soldan alınıp çifte işlenen taş (${tileNum}×${sideMult})`, true);
+                    }
+                    window.__lastLeftTake = null;
+                }
+            }
+
             if (tileCountAfter === 0 && p.opened) {
                 const openedMeldsCount = tableMelds.filter(m => m.ownerSeat === seatIdx).length;
                 const otherOpened = players.some(pl => pl.seatIndex !== seatIdx && pl.opened);
@@ -2863,7 +2901,7 @@ function processLayOff(seatIdx, meldId, newMeldTiles, stoleOkey, tileCountAfter)
             broadcastGameState(`${p.name}, ${targetOwner.name} adlı oyuncunun çift alanına çift işledi.`);
         }
 
-       function processDiscard(seatIdx, discardedTile, tileCountAfter, remainingSum, failedSideOpen) {
+        function processDiscard(seatIdx, discardedTile, tileCountAfter, remainingSum, failedSideOpen) {
             if (seatIdx !== currentTurnSeat || !hostTurnHasDrawn) return;
             const p = players[seatIdx];
             lastDiscardInfo = null;
@@ -2876,6 +2914,19 @@ function processLayOff(seatIdx, meldId, newMeldTiles, stoleOkey, tileCountAfter)
                     players[leftSeat].discardPile.push(discardedTile);
                 }
                 if (typeof tileCountAfter === 'number') p.tileCount = tileCountAfter;
+
+                const lastTake = window.__lastLeftTake;
+                if (lastTake && lastTake.revertedDiscardPenalty && typeof lastTake.seatIndex === 'number' && players[lastTake.seatIndex]) {
+                    const revertPen = OKEY101_RULES.playableTilePenalty;
+                    const sidePen = Number(lastTake.appliedSidePen) || 0;
+                    if (sidePen > 0) {
+                        applyPenalty(lastTake.seatIndex, -sidePen, `İade edilen taş çarpanı geri alındı (-${sidePen})`, true);
+                    }
+                    if (revertPen > 0) {
+                        applyPenalty(lastTake.seatIndex, revertPen, `İade edilen taş için atma cezası geri yüklendi (+${revertPen})`, true);
+                    }
+                }
+
                 window.__lastLeftTake = null;
                 tookFromLeftTile = null;
 
@@ -2992,6 +3043,7 @@ function processLayOff(seatIdx, meldId, newMeldTiles, stoleOkey, tileCountAfter)
             }
             broadcastGameState();
         }
+
         function requestNextHand() {
             pendingRoundEnd = false;
             if (netMode === 'solo') {
