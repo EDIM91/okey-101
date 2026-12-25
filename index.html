@@ -1603,46 +1603,9 @@
         </div>
     </div>
 
-    <!-- 101 Okey Tam Kurallar & Cezalar Modalı -->
+<!-- 101 Okey Tam Kurallar & Cezalar Modalı -->
     <div class="modal-backdrop" id="rules-modal" style="display:none;" onclick="if (event.target === this) toggleRulesModal(false)">
-        <div class="modal-card" style="max-width:480px;">
-            <div style="display:flex; justify-content:space-between; align-items:center;">
-                <h2>📖 101 Okey Kuralları, Cezalar & Puanlama</h2>
-                <button class="btn" style="background:#c62828; color:#fff; padding:4px 10px;" onclick="toggleRulesModal(false)">✕ Kapat</button>
-            </div>
-            <div class="rules-content-box">
-                <h4>1. Taşlar, Dağıtım & Okey</h4>
-                <ul>
-                    <li><strong>106 Taş:</strong> 4 renkte 1-13 arası ikişer set (104 taş) + 2 Sahte Okey.</li>
-                    <li><strong>Dağıtım:</strong> Başlayan oyuncu <strong>22 taş</strong>, diğerleri <strong>21 taş</strong> alır. Sıra sağa (saat yönünün tersine) döner.</li>
-                    <li><strong>Gösterge & Okey:</strong> Gösterge taşının aynı renkteki bir üst sayısı Okey'dir (13 ise 1). Gösterge eşi el başında gösterge üstüne açılarak yalnızca çiftlerde Okey yerine geçebilir.</li>
-                    <li><strong>Sahte Okey:</strong> Joker değildir; yalnızca o elin Okey'inin gerçek sayı ve rengi yerine kullanılır.</li>
-                </ul>
-                <h4>2. El Açma, Perler & Taş İşleme</h4>
-                <ul>
-                    <li><strong>Per Türleri:</strong> En az 3 taşlı <em>Grup</em> (aynı sayı, 3-4 farklı renk) veya <em>Seri</em> (aynı renk ardışık; <strong>12-13-1 geçersizdir</strong>).</li>
-                    <li><strong>Açma Barajı:</strong> İlk açan için en az <strong>101 puan</strong> veya <strong>5 çift</strong>. Katlamalı masada her açan bir öncekini geçmelidir (puan ve çift ayrı yükselir).</li>
-                    <li><strong>Çift Açma:</strong> En az 5 çiftle açılır. Çift açan oyuncu sonrasında seri/grup koyamaz; yalnızca çift ekleyebilir veya işlek taş işleyebilir.</li>
-                    <li><strong>Taş İşleme:</strong> Elini açan oyuncu masadaki perlere taş işleyebilir. Bir seriye aynı sırada her uçtan <strong>en fazla 2 taş</strong> işlenebilir.</li>
-                    <li><strong>Masadan Okey Alma:</strong> Elini açmış oyuncu, perdeki Okey'in gerçek taşını koyup Okey'i alabilir. <strong>Gruplarda 4 rengin tamamı tamamlanmalıdır.</strong></li>
-                </ul>
-                <h4>3. 101 Cezaları (Cezalı Masa)</h4>
-                <ul>
-                    <li><strong>Hatalı Açma:</strong> <strong>+101</strong> ceza puanı (taşlar ıstakaya döner).</li>
-                    <li><strong>Okey Atma:</strong> <strong>+101</strong> ceza puanı (oyun sürerken; bitiş hamlesinde ceza yazılmaz). Atılan Okey'i sonraki oyuncu <strong>alamaz</strong> (cezasız masada bile kuraldır).</li>
-                    <li><strong>Sağdaki Oyuncunun Attığınız Taşla Açması:</strong> Puanla açarsa taşın <strong>10 katı</strong>, çift açarsa <strong>20 katı</strong> ceza size yazılır (ör. Kırmızı 9 → 90 veya 180).</li>
-                    <li><strong>İşlenebilir Taş Atmak:</strong> Masadaki pere işleyen taşı atana <strong>+101</strong> ceza (eli açık olmasa bile).</li>
-                    <li><strong>Okeyinizin Masadan Alınması:</strong> Perinizdeki Okey rakip tarafından gerçek taşıyla alınırsa size <strong>+101</strong> ceza (kendi Okey'inizi alırsanız ceza yok).</li>
-                </ul>
-                <h4>4. El Sonu Puanlama & Ödüller</h4>
-                <ul>
-                    <li><strong>Siler (-101):</strong> <strong>150+ puan</strong> veya <strong>7+ çift</strong> ile açana anında <strong>-101</strong> silinir.</li>
-                    <li><strong>Bitme Ödülleri:</strong> Normal bitme <strong>-101</strong>, Okey atarak veya çift açıp ya da elden bitme <strong>-202</strong>, çift açıp Okey atarak veya elden Okey atarak bitme <strong>-404</strong>.</li>
-                    <li><strong>El Sonu Cezaları:</strong> Açmayanlara <strong>+202</strong>; biten Okey attıysa veya çift açıp bittiyse açmayanlara <strong>+404</strong>; çift açıp Okey attıysa veya elden Okey atarak bittiyse açmayanlara <strong>+808</strong>. Elden normal bitmede diğer herkese <strong>+404</strong>.</li>
-                    <li><strong>Açanlar:</strong> Istakada kalan taş toplamı (çift açana <strong>2 katı</strong>). Elde kalan Okey normal taş sayılır; çift açanda üzerindeki sayının <strong>2 katı</strong> yazılır.</li>
-                </ul>
-            </div>
-        </div>
+        ...
     </div>
 
     <!-- Online Oda Lobisi -->
@@ -1723,10 +1686,9 @@
             <button class="btn btn-mode katlamali" id="mode-btn" onclick="toggleGameMode()">Mod: Katlamalı</button>
             <button class="btn btn-penalty-on" id="penalty-mode-btn" onclick="togglePenaltyMode()">Cezalı: Açık</button>
             <button class="btn" onclick="openScoreboard()">Sonuç</button>
-            <button class="btn" onclick="toggleRulesModal(true)">📖 Kurallar</button>
-            <button class="btn" id="mic-btn" onclick="toggleVoiceChat()">🎤 Ses: Kapalı</button>
-            <button class="btn btn-lobby" onclick="toggleLobbyModal(true)">Oda</button>
-            <button class="btn btn-fs" id="discard-zoom-btn" onclick="cycleDiscardZoom()" title="Atılan Taş Büyüteci">🔍 1.22x</button>
+<button class="btn" id="mic-btn" onclick="toggleVoiceChat()">🎤 Ses: Kapalı</button>
+<button class="btn btn-lobby" onclick="toggleLobbyModal(true)">Oda</button>
+<button class="btn btn-fs" id="fullscreen-btn" onclick="toggleFullScreen()">⛶ Tam Ekran</button>
         </div>
     </div>
 
@@ -2795,8 +2757,8 @@ function applyPenalty(seatIndex, amount, reason, isInGamePenalty = true) {
                         )).length;
                     }, 0);
                     const countForPenalty = Math.max(1, matchingCount);
-                    const pen = countForPenalty * sideMult;
-                    applyPenalty(leftSeat, pen, `Attığı ${countForPenalty} taşla ${p.name} ${modeUsed === 'pair' ? 'çift' : 'puan'} açtı (+${pen})`, true);
+                    const pen = tileNum * 10;
+                    applyPenalty(leftSeat, pen, `Attığı taşla ${p.name} ${modeUsed === 'pair' ? 'çift' : 'puan'} açtı (${tileNum}×10)`, true);
                     lastDiscardInfo = null;
                     if (window.__lastLeftTake && window.__lastLeftTake.tile?.id === takenTileId) {
                         window.__lastLeftTake = null;
@@ -2818,11 +2780,11 @@ function applyPenalty(seatIndex, amount, reason, isInGamePenalty = true) {
                         )).length;
                     }, 0);
                     const countForPenalty = Math.max(1, matchingCount);
-                    const pen = countForPenalty * sideMult;
+                    const pen = tileNum * 10;
                     info.consumed = true;
                     info.meldPenaltyApplied = true;
                     if (pen > 0) {
-                        applyPenalty(info.seatIndex, pen, `Soldan alınıp açılan ${countForPenalty} taş (×${sideMult})`, true);
+                        applyPenalty(info.seatIndex, pen, `Soldan alınıp açılan taş (${tileNum}×10)`, true);
                     }
                     window.__lastLeftTake = null;
                 }
@@ -2923,12 +2885,11 @@ function applyPenalty(seatIndex, amount, reason, isInGamePenalty = true) {
                 if (matchedTile && typeof info.seatIndex === 'number' && info.seatIndex !== seatIdx && players[info.seatIndex]) {
                     const isWild = isActualOkey(matchedTile) || matchedTile.isFakeOkey;
                     const tileNum = isWild ? (Number(okeyTile?.number) || 0) : (Number(matchedTile.number) || 0);
-                    const sideMult = OKEY101_RULES.sideOpenSeriesMultiplier ?? 10;
-                    const pen = tileNum * sideMult;
+                    const pen = tileNum * 10;
                     info.consumed = true;
                     info.meldPenaltyApplied = true;
                     if (pen > 0) {
-                        applyPenalty(info.seatIndex, pen, `Soldan alınıp işlenen taş (${tileNum}×${sideMult})`, true);
+                        applyPenalty(info.seatIndex, pen, `Soldan alınıp işlenen taş (${tileNum}×10)`, true);
                     }
                     window.__lastLeftTake = null;
                 }
@@ -5701,6 +5662,9 @@ function layDownSelectedBlockToTable() {
 
                 info.consumed = true;
                 if (window.__lastLeftTake === info) window.__lastLeftTake = null;
+                if (tookFromLeftTile && movedTile && tookFromLeftTile.id === movedTile.id) {
+                    tookFromLeftTile = null;
+                }
 
                 if (pen > 0 && typeof applyPenalty === 'function') {
                     applyPenalty(throwerSeat, pen, `Soldan alınıp işlenen taş (${tileNum}x10)`, true);
@@ -5734,6 +5698,10 @@ function layDownSelectedBlockToTable() {
                             markNewlyDrawn(stolenOkey);
                             const tileCountAfter = rack.filter(t => t !== null).length;
 
+                           if (tookFromLeftTile && tookFromLeftTile.id === tile.id) {
+                                tookFromLeftTile = null;
+                                window.__lastLeftTake = null;
+                            }
                             if (netMode === 'solo') {
                                 meld.tiles = newMeldTiles;
                                 renderMeldsBoard();
@@ -5766,6 +5734,10 @@ function layDownSelectedBlockToTable() {
                     markNewlyDrawn(stolenOkey);
                     const tileCountAfter = rack.filter(t => t !== null).length;
 
+                   if (tookFromLeftTile && tookFromLeftTile.id === tile.id) {
+                        tookFromLeftTile = null;
+                        window.__lastLeftTake = null;
+                    }
                     if (netMode === 'solo') {
                         meld.tiles = meldClone.tiles;
                         renderMeldsBoard();
