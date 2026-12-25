@@ -429,7 +429,7 @@
             line-height: 1.15;
         }
 
-        .deck-pile {
+ .deck-pile {
             width: 35px;
             height: 46px;
             background: #f5f5f5;
@@ -450,7 +450,7 @@
 
         .discard-slot {
             width: calc(37px * var(--discard-zoom));
-   	    height: calc(48px * var(--discard-zoom));
+            height: calc(48px * var(--discard-zoom));
             border: 1.5px dashed rgba(255,255,255,0.55);
             border-radius: 5px;
             display: flex;
@@ -460,17 +460,21 @@
             transition: all 0.15s;
             position: relative;
         }
+        .left-discard-slot {
+            margin-right: 12px;
+            border-color: rgba(255, 215, 0, 0.55);
+        }
 
         .discard-slot.can-take-side {
-    border-color: #00e676;
-    box-shadow: 0 0 10px rgba(0, 230, 118, 0.75);
-    cursor: grab; /* pointer yerine sürükleme imleci */
+            border-color: #00e676;
+            box-shadow: 0 0 10px rgba(0, 230, 118, 0.75);
+            cursor: grab;
         }
 
         .discard-slot .tile {
-    max-width: calc(33px * var(--discard-zoom));
-    font-size: calc(12.5px * var(--discard-zoom));
-}
+            max-width: calc(33px * var(--discard-zoom));
+            font-size: calc(12.5px * var(--discard-zoom));
+        }
 
         .discard-slot.drag-over {
             border-color: #ffeb3b;
@@ -693,8 +697,10 @@
         .color-black { color: #212121; }
         .color-black .tile-dot { background-color: #212121; }
 
-        .color-yellow { color: #f57c00; }
-        .color-yellow .tile-dot { background-color: #f57c00; }
+        .color-yellow,
+        .color-green { color: #0f8a3c !important; }
+        .color-yellow .tile-dot,
+        .color-green .tile-dot { color: #0f8a3c !important; background-color: #0f8a3c !important; }
 
         .fake-okey { color: #6a1b9a; font-size: clamp(7px, 2vw, 11px); }
         .fake-okey .tile-dot { background-color: #6a1b9a; }
@@ -888,478 +894,548 @@
             border-bottom: none;
             padding-bottom: 0;
         }
-
-        /* 4 Köşeli Gerçek Masa Düzeni */
-        .corner-mini-box {
-            position: fixed;
-            top: var(--topbar-h, 46px);
-           min-width: calc(78px * var(--discard-zoom));
-           max-width: calc(124px * var(--discard-zoom));
-           height: calc(48px * var(--discard-zoom));
-            background: rgba(0, 0, 0, 0.42);
-            border: 1.5px dashed rgba(255, 255, 255, 0.34);
-            border-radius: 8px;
-            display: flex;
-            flex-direction: row;
-            align-items: center;
-            justify-content: space-between;
-            gap: 5px;
-            padding: 3px 6px;
-            z-index: 16;
-            font-size: 9px;
-            text-align: left;
-            backdrop-filter: blur(2px);
-        }
-        #corner-tl { left: 6px; }
-        #corner-tr { right: 6px; flex-direction: row-reverse; text-align: right; }
-
-        .corner-info-col {
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            min-width: 0;
-            line-height: 1.15;
-        }
-        .corner-mini-box .area-label {
-            font-size: 9.5px;
-            font-weight: 800;
-            color: #fff;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            max-width: 66px;
-        }
-        .corner-meta {
-            font-size: 8px;
-            color: #c8e6c9;
-            white-space: nowrap;
-        }
-        .corner-score {
-            font-size: 8.5px;
-            font-weight: 800;
-            color: #ffeb3b;
-            white-space: nowrap;
-        }
-        .corner-mini-box .discard-slot {
-    width: calc(30px * var(--discard-zoom));
-    height: calc(38px * var(--discard-zoom));
-}
-        .corner-mini-box .discard-slot .tile {
-    max-width: calc(28px * var(--discard-zoom));
-    font-size: calc(11px * var(--discard-zoom));
-        }
-        .corner-mini-box.active-turn {
-            border-color: #00e676;
-            box-shadow: 0 0 12px rgba(0, 230, 118, 0.65);
-            background: rgba(0, 230, 118, 0.16);
-        }
-
-        .melds-columns-grid {
-            width: 100%;
-            display: grid;
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 3px 4px;
-            align-items: start;
-        }
-
-        .meld-player-col {
-            background: rgba(0, 0, 0, 0.26);
-            border: 1px solid rgba(255, 255, 255, 0.15);
-            border-radius: 5px;
-            padding: 2px 3px;
-            display: flex;
-            flex-direction: column;
-            gap: 1.5px;
-            min-width: 0;
-        }
-
-        .meld-player-col-title {
-            font-size: 9px;
-            font-weight: 800;
-            color: #ffeb3b;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.14);
-            padding-bottom: 1px;
-            margin-bottom: 0;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 2px;
-            min-width: 0;
-            line-height: 1.15;
-        }
-        .meld-player-col-title > span:first-child {
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
-        }
-
-        @media screen and (orientation: landscape) {
-            .melds-columns-grid {
-                display: flex;
-                flex-direction: column;
-                gap: 3px;
-            }
-            .meld-player-col {
-                flex-direction: row;
-                flex-wrap: wrap;
-                align-items: center;
-                gap: 4px;
-                padding: 2.5px 6px;
-            }
-            .meld-player-col-title {
-                border-bottom: none;
-                border-right: 1px solid rgba(255, 255, 255, 0.2);
-                padding-bottom: 0;
-                padding-right: 6px;
-                margin-right: 2px;
-                min-width: 96px;
-                max-width: 135px;
-                flex-shrink: 0;
-            }
-            .meld-tile {
-                width: 15px !important;
-                height: 21px !important;
-                font-size: 8px !important;
-            }
-            .meld-tile.fake-okey {
-                font-size: 4.5px !important;
-            }
-        }
-
-        @media screen and (min-width: 960px) and (min-height: 600px) {
-            .table-wrapper {
-                max-width: 1380px !important;
-                padding: 54px 12px 4px 12px !important;
-            }
-            .bottom-play-zone {
-                max-width: 1380px !important;
-            }
-            .melds-columns-grid {
-                display: grid !important;
-                grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-                grid-template-rows: repeat(2, minmax(0, 1fr)) !important;
-                flex: 1 1 auto;
-                height: 100%;
-                gap: 8px 10px !important;
-                align-items: stretch !important;
-            }
-            .meld-player-col {
-                flex-direction: row !important;
-                flex-wrap: wrap !important;
-                align-items: flex-start !important;
-                align-content: flex-start !important;
-                gap: 6px 8px !important;
-                padding: 6px 10px !important;
-                border-radius: 8px !important;
-                overflow: hidden;
-            }
-            .meld-player-col-title {
-                width: 100% !important;
-                max-width: none !important;
-                min-width: 0 !important;
-                border-right: none !important;
-                border-bottom: 1px solid rgba(255, 255, 255, 0.2) !important;
-                padding-right: 0 !important;
-                padding-bottom: 3px !important;
-                margin-right: 0 !important;
-                margin-bottom: 2px !important;
-                font-size: 13px !important;
-            }
-            .meld-opening-badge {
-                font-size: 13px !important;
-            }
-            .meld-opening-badge small {
-                font-size: 10.5px !important;
-            }
-            .meld-group {
-                padding: 3px 4px !important;
-                gap: 2.5px !important;
-                border-radius: 5px !important;
-            }
-            .meld-tile {
-                width: var(--pc-meld-w, 30px) !important;
-                height: var(--pc-meld-h, 42px) !important;
-                font-size: var(--pc-meld-fs, 14px) !important;
-                border-radius: 4px !important;
-                box-shadow: 0 2px 0 #d7ccc8 !important;
-            }
-            .meld-tile .tile-dot {
-                width: var(--pc-meld-dot, 4.5px) !important;
-                height: var(--pc-meld-dot, 4.5px) !important;
-                margin-top: 2px !important;
-            }
-            .meld-tile.fake-okey {
-                font-size: var(--pc-meld-fake-fs, 8px) !important;
-            }
-        }
-
-        .meld-opening-badge {
-            font-size: 10px;
-            font-weight: 800;
-            color: #ffeb3b;
-            white-space: nowrap;
-            flex-shrink: 0;
-        }
-        .meld-opening-badge small {
-            font-size: 8px;
-            opacity: 0.8;
-            font-weight: 600;
-            margin-left: 1px;
-        }
-
-        .bottom-play-zone {
-            display: flex;
-            align-items: stretch;
-            justify-content: space-between;
-            gap: 0;
-            width: 100%;
-            max-width: 980px;
-            margin: 0 auto;
-            padding: 0 6px 4px 6px;
-            flex-shrink: 0;
-        }
-
-        .rack-column-wrapper {
-            flex: 1;
-            max-width: 960px;
-            min-width: 0;
-            display: flex;
-            flex-direction: column;
-            gap: 3px;
-        }
-
-        .rack-mini-score {
-            display: inline-flex;
-            align-self: center;
-            align-items: center;
+        #scoreboard-modal > .modal-card {
+            max-width: 540px;
+            max-height: 86dvh;
+            padding: 10px 12px;
             gap: 6px;
-            padding: 1.5px 10px;
-            border-radius: 999px;
-            font-size: 10.5px;
-            font-weight: 700;
-            color: #ffeb3b;
-            background: rgba(0, 0, 0, 0.42);
-            border: 1px solid rgba(255, 255, 255, 0.16);
-            line-height: 1.2;
-            order: 2;
-            margin: 0 auto 2px auto;
         }
 
-        .rack-mini-score.ready {
-            background: #2e7d32;
-            border-color: #81c784;
-            color: #ffffff;
+        #scoreboard-modal .scoreboard-table th, #scoreboard-modal .scoreboard-table td { padding: 4px 6px; font-size: 11.5px; }
+        .scoreboard-summary-note { font-size: 10px; color: #b0bec5; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        #scoreboard-modal .penalty-log-box { max-height: 250px; padding: 4px 7px; font-size: 10.5px; gap: 2px; }
         }
 
-        .rack-mini-score.record {
-            background: linear-gradient(90deg, #b71c1c, #e65100);
-            border-color: #ffd54f;
-            color: #ffffff;
-        }
+     
+/* Üst Bar Katman ve Tek Satır Koruması */
+.top-bar {
+    position: relative;
+    z-index: 30;
+    max-height: 38px;
+    overflow: hidden;
+    flex-wrap: nowrap;
+}
 
+/* 4 Köşeli Gerçek Masa Düzeni */
+.corner-mini-box {
+    position: fixed;
+    top: var(--topbar-h, 44px);
+    min-width: calc(82px * var(--discard-zoom, 1));
+    max-width: calc(136px * var(--discard-zoom, 1));
+    height: calc(44px * var(--discard-zoom, 1));
+    max-height: 52px;
+    overflow: hidden;
+    background: rgba(0, 0, 0, 0.42);
+    border: 1.5px dashed rgba(255, 255, 255, 0.34);
+    border-radius: 8px;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 5px;
+    padding: 3px 6px;
+    z-index: 16;
+    font-size: 9px;
+    text-align: left;
+    backdrop-filter: blur(2px);
+    transform: none;
+}
 
-        .rack-score-msg-row {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            width: 100%;
-            order: 2;
-            margin: 0 auto 2px auto;
-            position: relative;
-        }
+#corner-tl {
+    left: 6px;
+    right: auto;
+}
 
-        .rack-score-msg-row .rack-mini-score {
-            margin: 0;
-        }
+#corner-tr {
+    right: 6px;
+    left: auto;
+    flex-direction: row-reverse;
+    text-align: right;
+}
+
+.corner-info-col {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-width: 0;
+    line-height: 1.15;
+}
+
+.corner-mini-box .area-label {
+    font-size: 9.5px;
+    font-weight: 800;
+    color: #fff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 72px;
+}
+
+.corner-meta {
+    font-size: 8px;
+    color: #c8e6c9;
+    white-space: nowrap;
+}
+
+.corner-score {
+    font-size: 8.5px;
+    font-weight: 800;
+    color: #ffeb3b;
+    white-space: nowrap;
+}
+
+.corner-mini-box .discard-slot {
+    width: calc(30px * var(--discard-zoom, 1));
+    height: calc(38px * var(--discard-zoom, 1));
+    flex-shrink: 0;
+}
+
+.corner-mini-box .discard-slot .tile {
+    max-width: calc(28px * var(--discard-zoom, 1));
+    font-size: calc(11px * var(--discard-zoom, 1));
+}
+
+.corner-mini-box.active-turn {
+    border-color: #00e676;
+    box-shadow: 0 0 12px rgba(0, 230, 118, 0.65);
+    background: rgba(0, 230, 118, 0.16);
+}
+
+/* Açılan Perler Alanı */
+.melds-columns-grid {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 3px 4px;
+    align-items: start;
+}
+
+.meld-player-col {
+    background: rgba(0, 0, 0, 0.26);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 5px;
+    padding: 2px 3px;
+    display: flex;
+    flex-direction: column;
+    gap: 1.5px;
+    min-width: 0;
+}
+
+.meld-player-col-title {
+    font-size: 9px;
+    font-weight: 800;
+    color: #ffeb3b;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+    padding-bottom: 1px;
+    margin-bottom: 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 2px;
+    min-width: 0;
+    line-height: 1.15;
+}
+
+.meld-player-col-title > span:first-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.meld-opening-badge {
+    font-size: 10px;
+    font-weight: 800;
+    color: #ffeb3b;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.meld-opening-badge small {
+    font-size: 8px;
+    opacity: 0.8;
+    font-weight: 600;
+    margin-left: 1px;
+}
+
+/* Alt Oyun Bölgesi ve Istaka Kolonu */
+.bottom-play-zone {
+    display: flex;
+    align-items: stretch;
+    justify-content: center;
+    gap: 0;
+    width: 100%;
+    max-width: 980px;
+    margin: 0 auto;
+    padding: 0 6px 4px 6px;
+    flex-shrink: 0;
+}
+
+.rack-column-wrapper {
+    flex: 1;
+    width: 100%;
+    max-width: 960px;
+    min-width: 0;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.rack-mini-score {
+    display: inline-flex;
+    align-self: center;
+    align-items: center;
+    gap: 6px;
+    padding: 1.5px 10px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    font-weight: 700;
+    color: #ffeb3b;
+    background: rgba(0, 0, 0, 0.42);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    line-height: 1.2;
+    order: 2;
+    margin: 0 auto 2px auto;
+}
+
+.rack-mini-score.ready {
+    background: #2e7d32;
+    border-color: #81c784;
+    color: #ffffff;
+}
+
+.rack-mini-score.record {
+    background: linear-gradient(90deg, #b71c1c, #e65100);
+    border-color: #ffd54f;
+    color: #ffffff;
+}
+
+.rack-score-msg-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    order: 2;
+    margin: 0 auto 2px auto;
+    position: relative;
+}
+
+.rack-score-msg-row .rack-mini-score {
+    margin: 0;
+}
 
 .rack-action-btns {
-            position: absolute;
-            right: 4px;
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-        }
+    position: absolute;
+    right: 4px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
 
-        .rack-score-msg-row .btn-notif-trigger {
-            position: static;
-            padding: 3px 8px;
-            font-size: 11px;
-            border-radius: 6px;
-            background: #263238;
-            color: #ffe082;
-            border: 1px solid #607d8b;
-        }
+.rack-score-msg-row .btn-notif-trigger {
+    position: static;
+    padding: 3px 8px;
+    font-size: 11px;
+    border-radius: 6px;
+    background: #263238;
+    color: #ffe082;
+    border: 1px solid #607d8b;
+}
 
-        .rack-score-msg-row .btn-msg-trigger {
-            position: static;
-            padding: 3px 9px;
-            font-size: 11px;
-            border-radius: 6px;
-        }
+.rack-score-msg-row .btn-msg-trigger {
+    position: static;
+    padding: 3px 9px;
+    font-size: 11px;
+    border-radius: 6px;
+}
 
-        .btn-notif-trigger.has-unread {
-            background: #37474f;
-            color: #fff59d;
-            border-color: #ffca28;
-            animation: unreadMsgBlink 0.85s infinite;
-        }
+.btn-notif-trigger.has-unread {
+    background: #37474f;
+    color: #fff59d;
+    border-color: #ffca28;
+    animation: unreadMsgBlink 0.85s infinite;
+}
 
-        .rack-bottom-actions .baraj-pill {
-            background: #0277bd;
-            color: #ffffff;
-            border: 1px solid #81d4fa;
-            padding: 4.5px 10px;
-            border-radius: 6px;
-            font-size: 11px;
-            font-weight: 800;
-            white-space: nowrap;
-        }
+.rack-bottom-actions {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    padding: 1px 0;
+    order: 4;
+}
 
-        .rack-bottom-actions .baraj-pill.opened {
-            background: #01579b;
-            border-color: #b3e5fc;
-        }
+.rack-bottom-actions .baraj-pill {
+    background: #0277bd;
+    color: #ffffff;
+    border: 1px solid #81d4fa;
+    padding: 4.5px 10px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 800;
+    white-space: nowrap;
+}
 
-        .rack-bottom-actions {
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            gap: 8px;
-            padding: 1px 0;
-            order: 4;
-        }
+.rack-bottom-actions .baraj-pill.opened {
+    background: #01579b;
+    border-color: #b3e5fc;
+}
 
-        .rack-bottom-actions .btn {
-            padding: 5.5px 14px;
-            font-size: 12px;
-            border-radius: 6px;
-            letter-spacing: 0.3px;
-        }
+.rack-bottom-actions .btn {
+    padding: 5.5px 14px;
+    font-size: 12px;
+    border-radius: 6px;
+    letter-spacing: 0.3px;
+}
 
-        .rack-column-wrapper .center-table-hub {
-            position: static !important;
-            transform: none !important;
-            display: flex !important;
-            flex-direction: row !important;
-            flex-wrap: nowrap;
-            justify-content: space-between;
-            align-items: center;
-            gap: clamp(6px, 2vw, 18px);
-            width: 100%;
-            max-width: 100%;
-            margin: 0 auto 2px auto !important;
-            padding: 3px 8px !important;
-            background: rgba(0, 0, 0, 0.36);
-            border: 1px solid rgba(255, 255, 255, 0.18);
-            border-radius: 9px;
-            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
-            z-index: 20;
-            order: 0;
-        }
+/* Orta Masa Hub (Sol/Sağ Atılan, Gösterge, Deste) */
+.rack-column-wrapper .center-table-hub {
+    position: static !important;
+    transform: none !important;
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: clamp(6px, 2vw, 18px);
+    width: 100%;
+    max-width: 100%;
+    margin: 0 auto 2px auto !important;
+    padding: 3px 8px !important;
+    background: rgba(0, 0, 0, 0.36);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 9px;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+    z-index: 20;
+    order: 0;
+}
 
-        .hub-center-group {
-            display: flex;
-            flex-direction: row;
-            align-items: center;
-            justify-content: center;
-            gap: clamp(8px, 2.2vw, 16px);
-        }
+.hub-center-group {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(8px, 2.2vw, 16px);
+}
 
-        .hub-side-slot-box {
-            display: flex;
-            flex-direction: row;
-            align-items: center;
-            gap: 5px;
-            padding: 2px 6px;
-            border-radius: 7px;
-            border: 1.5px dashed rgba(255, 255, 255, 0.34);
-            background: rgba(0, 0, 0, 0.24);
-            cursor: pointer;
-            transition: all 0.15s ease;
-            flex-shrink: 0;
-        }
-        .hub-side-slot-box.can-take-left {
-            border-color: #00e676;
-            background: rgba(0, 230, 118, 0.16);
-            box-shadow: 0 0 10px rgba(0, 230, 118, 0.5);
-        }
-        .hub-side-slot-box.drag-over {
-            background: rgba(255, 235, 59, 0.32);
-            border-color: #ffeb3b;
-            box-shadow: 0 0 14px rgba(255, 235, 59, 0.75);
-            transform: scale(1.04);
-        }
-        .hub-side-slot-box.active-turn {
-            border-color: rgba(0, 230, 118, 0.75);
-        }
+.hub-side-slot-box {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 6px;
+    border-radius: 7px;
+    border: 1.5px dashed rgba(255, 255, 255, 0.34);
+    background: rgba(0, 0, 0, 0.24);
+    cursor: pointer;
+    transition: all 0.15s ease;
+    flex-shrink: 0;
+}
 
-        .rack-column-wrapper .center-turn-pill {
-            display: none;
-            position: static !important;
-            transform: none !important;
-            white-space: nowrap;
-            margin: 0;
-            padding: 3px 8px;
-            font-size: 10px;
-            line-height: 1.2;
-            flex-shrink: 0;
-            background: #00e676;
-            color: #06210f;
-            font-weight: 800;
-            border-radius: 999px;
-        }
-        .rack-column-wrapper .center-turn-pill.visible {
-            display: inline-flex !important;
-            align-items: center;
-            justify-content: center;
-        }
+.hub-side-slot-box.can-take-left {
+    border-color: #00e676;
+    background: rgba(0, 230, 118, 0.16);
+    box-shadow: 0 0 10px rgba(0, 230, 118, 0.5);
+}
 
-        .rack-column-wrapper .indicator-area,
-        .rack-column-wrapper .deck-area {
-            display: flex;
-            flex-direction: row;
-            align-items: center;
-            gap: 4px;
-            flex-shrink: 0;
-        }
+.hub-side-slot-box.drag-over {
+    background: rgba(255, 235, 59, 0.32);
+    border-color: #ffeb3b;
+    box-shadow: 0 0 14px rgba(255, 235, 59, 0.75);
+    transform: scale(1.04);
+}
 
-       /* Alt orta bardaki Sol / Sağ atılan taş yuvaları */
+.hub-side-slot-box.active-turn {
+    border-color: rgba(0, 230, 118, 0.75);
+}
+
+.rack-column-wrapper .center-turn-pill {
+    display: none;
+    position: static !important;
+    transform: none !important;
+    white-space: nowrap;
+    margin: 0;
+    padding: 3px 8px;
+    font-size: 10px;
+    line-height: 1.2;
+    flex-shrink: 0;
+    background: #00e676;
+    color: #06210f;
+    font-weight: 800;
+    border-radius: 999px;
+}
+
+.rack-column-wrapper .center-turn-pill.visible {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+}
+
+.rack-column-wrapper .indicator-area,
+.rack-column-wrapper .deck-area {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+}
+
 .rack-column-wrapper .center-table-hub .discard-slot,
 .rack-column-wrapper .center-table-hub .deck-pile {
-    width: calc(32px * var(--discard-zoom));
-    height: calc(40px * var(--discard-zoom));
-    font-size: calc(11.5px * var(--discard-zoom));
-        }
-        .rack-column-wrapper .center-table-hub .discard-slot .tile {
-    max-width: calc(30px * var(--discard-zoom));
-    font-size: calc(11.5px * var(--discard-zoom));
-        }
+    width: calc(32px * var(--discard-zoom, 1));
+    height: calc(40px * var(--discard-zoom, 1));
+    font-size: calc(11.5px * var(--discard-zoom, 1));
+    flex-shrink: 0;
+}
 
-        .rack-column-wrapper .center-table-hub .area-label {
-            font-size: 9.5px;
-            line-height: 1.15;
-            white-space: nowrap;
-        }
+.rack-column-wrapper .center-table-hub .discard-slot .tile {
+    max-width: calc(30px * var(--discard-zoom, 1));
+    font-size: calc(11.5px * var(--discard-zoom, 1));
+}
 
-        #dynamic-open-bar {
-            display: none;
-            justify-content: center;
-            align-items: center;
-            gap: 8px;
-            margin: 0 auto 2px auto;
-            order: 1;
-        }
-        #dynamic-open-bar.visible {
-            display: flex;
-        }
-        #dynamic-open-bar .btn {
-            padding: 4px 14px;
-            font-size: 11.5px;
-        }
+.rack-column-wrapper .center-table-hub .area-label {
+    font-size: 9.5px;
+    line-height: 1.15;
+    white-space: nowrap;
+}
 
-        .rack-column-wrapper .rack-container {
-            order: 3;
-        }
+#dynamic-open-bar {
+    display: none;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    margin: 0 auto 2px auto;
+    order: 1;
+}
+
+#dynamic-open-bar.visible {
+    display: flex;
+}
+
+#dynamic-open-bar .btn {
+    padding: 4px 14px;
+    font-size: 11.5px;
+}
+
+.rack-column-wrapper .rack-container {
+    order: 3;
+}
+
+/* Mobil Yatay Görünüm */
+@media screen and (orientation: landscape) and (max-width: 959px) {
+    .melds-columns-grid {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+    }
+    .meld-player-col {
+        flex-direction: row;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px;
+        padding: 2.5px 6px;
+    }
+    .meld-player-col-title {
+        border-bottom: none;
+        border-right: 1px solid rgba(255, 255, 255, 0.2);
+        padding-bottom: 0;
+        padding-right: 6px;
+        margin-right: 2px;
+        min-width: 96px;
+        max-width: 135px;
+        flex-shrink: 0;
+    }
+    .meld-tile {
+        width: 15px !important;
+        height: 21px !important;
+        font-size: 8px !important;
+    }
+    .meld-tile.fake-okey {
+        font-size: 4.5px !important;
+    }
+}
+
+/* Masaüstü / Büyük Ekran Düzeni */
+@media screen and (min-width: 960px) and (min-height: 600px) {
+    #corner-tl {
+        left: 14px;
+        top: 48px;
+    }
+    #corner-tr {
+        right: 14px;
+        top: 48px;
+    }
+    .table-wrapper {
+        max-width: 1380px !important;
+        margin: 0 auto !important;
+        padding: 58px 12px 4px 12px !important;
+    }
+    .bottom-play-zone {
+        max-width: 1380px !important;
+        justify-content: center !important;
+    }
+    .rack-column-wrapper {
+        max-width: 1040px !important;
+        margin: 0 auto !important;
+    }
+    .melds-columns-grid {
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        grid-template-rows: repeat(2, minmax(0, 1fr)) !important;
+        flex: 1 1 auto;
+        height: 100%;
+        gap: 8px 10px !important;
+        align-items: stretch !important;
+    }
+    .meld-player-col {
+        flex-direction: row !important;
+        flex-wrap: wrap !important;
+        align-items: flex-start !important;
+        align-content: flex-start !important;
+        gap: 6px 8px !important;
+        padding: 6px 10px !important;
+        border-radius: 8px !important;
+        overflow: hidden;
+    }
+    .meld-player-col-title {
+        width: 100% !important;
+        max-width: none !important;
+        min-width: 0 !important;
+        border-right: none !important;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.2) !important;
+        padding-right: 0 !important;
+        padding-bottom: 3px !important;
+        margin-right: 0 !important;
+        margin-bottom: 2px !important;
+        font-size: 13px !important;
+    }
+    .meld-opening-badge {
+        font-size: 13px !important;
+    }
+    .meld-opening-badge small {
+        font-size: 10.5px !important;
+    }
+    .meld-group {
+        padding: 3px 4px !important;
+        gap: 2.5px !important;
+        border-radius: 5px !important;
+    }
+    .meld-tile {
+        width: var(--pc-meld-w, 30px) !important;
+        height: var(--pc-meld-h, 42px) !important;
+        font-size: var(--pc-meld-fs, 14px) !important;
+        border-radius: 4px !important;
+        box-shadow: 0 2px 0 #d7ccc8 !important;
+    }
+    .meld-tile .tile-dot {
+        width: var(--pc-meld-dot, 4.5px) !important;
+        height: var(--pc-meld-dot, 4.5px) !important;
+        margin-top: 2px !important;
+    }
+    .meld-tile.fake-okey {
+        font-size: var(--pc-meld-fake-fs, 8px) !important;
+    }
+}
 
        @media screen and (orientation: portrait) {
             .top-bar { padding: 3px 6px; gap: 3px; justify-content: center; text-align: center; }
@@ -1625,9 +1701,7 @@
                 </thead>
                 <tbody id="scoreboard-body"></tbody>
             </table>
-            <div style="font-size:11px; color:#b0bec5; text-align:center;">
-                Açmayan: 202 (Okey/Çift bitiş: 404, Çift+Okey: 808) • Açan: Kalan taş (Çift: 2x, Okey normal taş sayılır) • Bitme: -101 / -202 / -404
-            </div>
+            <div class="scoreboard-summary-note">Açmayan: 202 (Okey/Çift: 404, Çift+Okey: 808) • Açan: Kalan (Çift: 2x) • Bitme: -101/-202/-404</div>
             <div style="font-size:11px; color:#ffeb3b; font-weight:bold;">Ceza ve Puan Dökümü:</div>
             <div class="penalty-log-box" id="penalty-log-box">
                 <div style="color:#90a4ae; text-align:center;">Henüz ceza veya özel puan kaydı yok.</div>
@@ -1672,10 +1746,10 @@
     <div class="bottom-play-zone">
         <div class="rack-column-wrapper">
             <div class="center-table-hub" id="center-table-hub">
-                <div class="hub-side-slot-box" id="left-discard-zone" style="touch-action:none;" title="Sol yanındaki oyuncunun attığı taşı tıkla veya ıstakaya sürükle">
-    <div id="left-discard-slot" class="discard-slot"></div>
-    <span class="area-label" id="left-discard-label">Sol Taş<br>(Çek)</span>
-</div>
+                <div class="hub-side-slot-box" id="left-discard-zone" style="touch-action:none;" title="Sol yanındaki oyuncunun attığı taşı tıkla, ıstakaya sürükle veya geri bırak">
+                    <div id="left-discard-slot" class="discard-slot left-discard-slot"></div>
+                    <span class="area-label" id="left-discard-label">Sol Taş<br>(Çek / Geri Bırak)</span>
+                </div>
 
                 <div class="hub-center-group">
                     <div class="center-turn-pill" id="center-turn-pill">Sıra Sende</div>
@@ -2138,7 +2212,7 @@ function handleHostReceivedMessage(conn, msg) {
             if (msg.type === 'ACTION_DRAW_DECK') {
                 processDrawDeck(sender.seatIndex, msg.targetSlot ?? null);
             } else if (msg.type === 'ACTION_DRAW_LEFT') {
-                processDrawLeft(sender.seatIndex);
+                processDrawLeft(sender.seatIndex, msg.targetSlot ?? null);
             } else if (msg.type === 'ACTION_OPEN_HAND') {
                 processOpenHand(sender.seatIndex, msg.melds, msg.modeUsed, msg.totalVal, msg.tileCountAfter, msg.usedLeftTileId);
             } else if (msg.type === 'ACTION_LAY_OFF') {
@@ -2247,7 +2321,11 @@ function handleHostReceivedMessage(conn, msg) {
             if (msg.type === 'DRAWN_TILE') {
                 const drawn = msg.tile;
                 tookFromLeftTile = msg.fromLeft ? drawn : null;
-                placeDrawnTileInRack(drawn, msg.targetSlot);
+                const resolvedSlot = (typeof msg.targetSlot === 'number')
+                    ? msg.targetSlot
+                    : (typeof window.__lastDropTargetSlot === 'number' ? window.__lastDropTargetSlot : null);
+                window.__lastDropTargetSlot = null;
+                placeDrawnTileInRack(drawn, resolvedSlot);
                 hasDrawnThisTurn = true;
                 updateTurnUI();
                 return;
@@ -2580,6 +2658,11 @@ function applyPenalty(seatIndex, amount, reason, isInGamePenalty = true) {
             if (seatIdx !== currentTurnSeat || hostTurnHasDrawn || deck.length === 0) return;
             hostTurnHasDrawn = true;
             const drawn = deck.pop();
+            const resolvedSlot = (typeof targetSlot === 'number')
+                ? targetSlot
+                : (typeof window.__lastDropTargetSlot === 'number' ? window.__lastDropTargetSlot : null);
+            window.__lastDropTargetSlot = null;
+
             players[seatIdx].tileCount += 1;
             if (players[seatIdx] && players[seatIdx].isBot) {
                 players[seatIdx].hand = Array.isArray(players[seatIdx].hand) ? players[seatIdx].hand.filter(Boolean) : [];
@@ -2589,16 +2672,16 @@ function applyPenalty(seatIndex, amount, reason, isInGamePenalty = true) {
             window.__lastLeftTake = null;
 
             if (seatIdx === mySeatIndex) {
-                placeDrawnTileInRack(drawn, targetSlot);
+                placeDrawnTileInRack(drawn, resolvedSlot);
                 hasDrawnThisTurn = true;
             } else if (!players[seatIdx]?.isBot) {
                 const conn = clientConns[players[seatIdx].peerId];
-                if (conn) conn.send({ type: 'DRAWN_TILE', tile: drawn, fromLeft: false, targetSlot });
+                if (conn) conn.send({ type: 'DRAWN_TILE', tile: drawn, fromLeft: false, targetSlot: resolvedSlot });
             }
             broadcastGameState();
         }
 
-     function processDrawLeft(seatIdx) {
+     function processDrawLeft(seatIdx, targetSlot = null) {
             if (seatIdx !== currentTurnSeat || hostTurnHasDrawn) return;
             const leftSeat = (seatIdx - 1 + maxSeats) % maxSeats;
             const leftPile = players[leftSeat].discardPile;
@@ -2606,6 +2689,11 @@ function applyPenalty(seatIndex, amount, reason, isInGamePenalty = true) {
 
             hostTurnHasDrawn = true;
             const drawn = leftPile.pop();
+            const resolvedSlot = (typeof targetSlot === 'number')
+                ? targetSlot
+                : (typeof window.__lastDropTargetSlot === 'number' ? window.__lastDropTargetSlot : null);
+            window.__lastDropTargetSlot = null;
+
             players[seatIdx].tileCount += 1;
             if (players[seatIdx] && players[seatIdx].isBot) {
                 players[seatIdx].hand = Array.isArray(players[seatIdx].hand) ? players[seatIdx].hand.filter(Boolean) : [];
@@ -2662,17 +2750,17 @@ function applyPenalty(seatIndex, amount, reason, isInGamePenalty = true) {
 
             if (seatIdx === mySeatIndex) {
                 tookFromLeftTile = drawn;
-                placeDrawnTileInRack(drawn, null);
+                placeDrawnTileInRack(drawn, resolvedSlot);
                 hasDrawnThisTurn = true;
-                showToast(`Yandan taş aldın! Bu tur el açamazsan taşı geri koyup +${OKEY101_RULES.failedSideOpenPenalty} ceza alırsın.`);
+                showToast("Yandan taş aldın! Bu tur el açamazsan taşı sol tarafa geri bırakmalısın.");
             } else {
                 const conn = clientConns[players[seatIdx].peerId];
-                if (conn) conn.send({ type: 'DRAWN_TILE', tile: drawn, fromLeft: true, targetSlot: null });
+                if (conn) conn.send({ type: 'DRAWN_TILE', tile: drawn, fromLeft: true, targetSlot: resolvedSlot });
             }
             broadcastGameState(`${players[seatIdx].name}, ${players[leftSeat].name}'in taşını aldı.`);
         }
 
-        function processOpenHand(seatIdx, newMelds, modeUsed, totalVal, tileCountAfter, usedLeftTileId = null) {
+       function processOpenHand(seatIdx, newMelds, modeUsed, totalVal, tileCountAfter, usedLeftTileId = null) {
             if (seatIdx !== currentTurnSeat || !hostTurnHasDrawn) return;
             const p = players[seatIdx];
             if (!p || !Array.isArray(newMelds) || !newMelds.length) return;
@@ -2687,21 +2775,30 @@ function applyPenalty(seatIndex, amount, reason, isInGamePenalty = true) {
 
             const sideMult = OKEY101_RULES.sideOpenSeriesMultiplier ?? 10;
 
-            // Kural: Sağınızdaki oyuncu sizin attığınız taşı alıp onunla elini açarsa ceza size yazılır (sayı × 10)
+            // Kural: Sağınızdaki oyuncu sizin attığınız taşı alıp onunla elini açarsa ceza size yazılır (taş sayısı × 10)
             if (!wasAlreadyOpened && lastDiscardInfo && lastDiscardInfo.tile) {
                 const seatCount = (Array.isArray(players) && players.length > 0) ? players.length : maxSeats;
                 const leftSeat = (seatIdx - 1 + seatCount) % seatCount;
                 const openedWithDiscard = (usedLeftTileId && usedLeftTileId === lastDiscardInfo.tile.id) ||
                     newMelds.some(m => Array.isArray(m.tiles) && m.tiles.some(t => t && t.id === lastDiscardInfo.tile.id));
                 if (openedWithDiscard && lastDiscardInfo.fromSeat === leftSeat && players[leftSeat]) {
+                    const takenTileId = lastDiscardInfo.tile.id;
                     const rawNum = lastDiscardInfo.tile.isFakeOkey
                         ? (okeyTile && typeof okeyTile.number === 'number' ? okeyTile.number : lastDiscardInfo.tile.number)
                         : lastDiscardInfo.tile.number;
                     const tileNum = Number(rawNum) || 0;
-                    const pen = tileNum * sideMult;
-                    applyPenalty(leftSeat, pen, `Attığı ${tileNum} taşıyla ${p.name} ${modeUsed === 'pair' ? 'çift' : 'puan'} açtı (+${pen})`, true);
+                    const matchingCount = newMelds.reduce((sum, m) => {
+                        if (!Array.isArray(m.tiles)) return sum;
+                        return sum + m.tiles.filter(t => t && (
+                            t.id === takenTileId ||
+                            (Number(t.number) === tileNum && t.color === lastDiscardInfo.tile.color)
+                        )).length;
+                    }, 0);
+                    const countForPenalty = Math.max(1, matchingCount);
+                    const pen = countForPenalty * sideMult;
+                    applyPenalty(leftSeat, pen, `Attığı ${countForPenalty} taşla ${p.name} ${modeUsed === 'pair' ? 'çift' : 'puan'} açtı (+${pen})`, true);
                     lastDiscardInfo = null;
-                    if (window.__lastLeftTake && window.__lastLeftTake.tile?.id === lastDiscardInfo?.tile?.id) {
+                    if (window.__lastLeftTake && window.__lastLeftTake.tile?.id === takenTileId) {
                         window.__lastLeftTake = null;
                     }
                 }
@@ -2710,13 +2807,22 @@ function applyPenalty(seatIndex, amount, reason, isInGamePenalty = true) {
                 const usedWithMeld = (usedLeftTileId && info.tile?.id === usedLeftTileId) ||
                     newMelds.some(m => Array.isArray(m.tiles) && m.tiles.some(t => t && t.id === info.tile?.id));
                 if (usedWithMeld && typeof info.seatIndex === 'number' && info.seatIndex !== seatIdx && players[info.seatIndex]) {
+                    const takenTileId = info.tile?.id;
                     const isWild = isActualOkey(info.tile) || info.tile?.isFakeOkey;
                     const tileNum = isWild ? (Number(okeyTile?.number) || 0) : (Number(info.tile?.number) || 0);
-                    const pen = tileNum * sideMult;
+                    const matchingCount = newMelds.reduce((sum, m) => {
+                        if (!Array.isArray(m.tiles)) return sum;
+                        return sum + m.tiles.filter(t => t && (
+                            (takenTileId && t.id === takenTileId) ||
+                            (!isWild && Number(t.number) === tileNum && t.color === info.tile?.color)
+                        )).length;
+                    }, 0);
+                    const countForPenalty = Math.max(1, matchingCount);
+                    const pen = countForPenalty * sideMult;
                     info.consumed = true;
                     info.meldPenaltyApplied = true;
                     if (pen > 0) {
-                        applyPenalty(info.seatIndex, pen, `Soldan alınıp açılan taş (${tileNum}×${sideMult})`, true);
+                        applyPenalty(info.seatIndex, pen, `Soldan alınıp açılan ${countForPenalty} taş (×${sideMult})`, true);
                     }
                     window.__lastLeftTake = null;
                 }
@@ -3308,21 +3414,36 @@ function openScoreboard(winnerTitle = '') {
                 if (history.length === 0) {
                     logBox.innerHTML = '<div style="color:#90a4ae; text-align:center;">Henüz ceza veya özel puan kaydı yok.</div>';
                 } else {
+                    const seatOrder = new Map(
+                        (Array.isArray(players) ? players : []).map((p, idx) => [String(p?.name || '').trim(), idx])
+                    );
                     const seen = new Set();
-                    history.slice().reverse().forEach(item => {
+                    const ordered = [];
+                    history.forEach((item, rawIdx) => {
                         if (!item) return;
                         const amount = Number(item.amount) || 0;
-                        const playerLabel = item.player || 'Oyuncu';
-                        const reasonLabel = item.reason || '';
+                        const playerLabel = String(item.player || 'Oyuncu').trim();
+                        const reasonLabel = String(item.reason || '').trim();
                         const dedupeKey = `${playerLabel}|${reasonLabel}|${amount}`;
                         if (seen.has(dedupeKey)) return;
                         seen.add(dedupeKey);
+                        ordered.push({
+                            playerLabel,
+                            reasonLabel,
+                            amount,
+                            seatIdx: seatOrder.has(playerLabel) ? seatOrder.get(playerLabel) : 999,
+                            rawIdx
+                        });
+                    });
 
+                    ordered.sort((a, b) => (a.seatIdx - b.seatIdx) || (a.rawIdx - b.rawIdx));
+
+                    ordered.forEach(item => {
                         const row = document.createElement('div');
                         row.className = 'penalty-log-item';
-                        const valColor = amount < 0 ? '#00e676' : '#ff8a80';
-                        const valStr = amount > 0 ? `+${amount}` : `${amount}`;
-                        row.innerHTML = `<span><strong>${playerLabel}:</strong> ${reasonLabel}</span><strong style="color:${valColor};">${valStr}</strong>`;
+                        const valColor = item.amount < 0 ? '#00e676' : '#ff8a80';
+                        const valStr = item.amount > 0 ? `+${item.amount}` : `${item.amount}`;
+                        row.innerHTML = `<span><strong>${item.playerLabel}:</strong> ${item.reasonLabel}</span><strong style="color:${valColor};">${valStr}</strong>`;
                         logBox.appendChild(row);
                     });
                 }
@@ -3337,7 +3458,7 @@ function openScoreboard(winnerTitle = '') {
         function closeScoreboard() {
             const modal = document.getElementById('scoreboard-modal');
             if (modal) modal.style.display = 'none';
-        }        
+        }
 
         function updateResponsiveLayoutMetrics() {
             const topBar = document.querySelector('.top-bar');
@@ -3796,7 +3917,7 @@ function openScoreboard(winnerTitle = '') {
             }
         }
 
-function drawFromLeftDiscard() {
+function drawFromLeftDiscard(targetSlot = null) {
             if (players.length <= 1) return;
             if (!isMyTurn()) {
                 showToast("Sıra sende değil!");
@@ -3814,6 +3935,11 @@ function drawFromLeftDiscard() {
                 return;
             }
 
+            const resolvedSlot = (typeof targetSlot === 'number')
+                ? targetSlot
+                : (typeof window.__lastDropTargetSlot === 'number' ? window.__lastDropTargetSlot : null);
+            window.__lastDropTargetSlot = null;
+
             const topTile = leftPile[leftPile.length - 1];
             if (topTile) {
                 window.__lastLeftTake = {
@@ -3825,47 +3951,18 @@ function drawFromLeftDiscard() {
             }
 
             if (netMode === 'host') {
-                processDrawLeft(mySeatIndex);
+                processDrawLeft(mySeatIndex, resolvedSlot);
             } else if (netMode === 'client' && hostConn) {
-                hostConn.send({ type: 'ACTION_DRAW_LEFT' });
+                hostConn.send({ type: 'ACTION_DRAW_LEFT', targetSlot: resolvedSlot });
             } else if (netMode === 'solo' && topTile) {
                 const takenTile = leftPile.pop();
                 tookFromLeftTile = takenTile;
                 hasDrawnThisTurn = true;
-                markNewlyDrawn(takenTile);
-                if (typeof placeDrawnTile === 'function') {
-                    placeDrawnTile(takenTile);
-                } else {
-                    rack.push(takenTile);
-                }
+                placeDrawnTileInRack(takenTile, resolvedSlot);
                 if (typeof renderSideDiscards === 'function') renderSideDiscards();
-                if (typeof renderRack === 'function') renderRack();
                 if (typeof updateTurnUI === 'function') updateTurnUI();
             }
         }
-        function updateModeButtonsUI() {
-            const modeBtn = document.getElementById('mode-btn');
-            if (modeBtn) {
-                if (isKatlamali) {
-                    modeBtn.innerText = "Mod: Katlamalı";
-                    modeBtn.classList.add('katlamali');
-                } else {
-                    modeBtn.innerText = "Mod: Düz";
-                    modeBtn.classList.remove('katlamali');
-                }
-            }
-            const penBtn = document.getElementById('penalty-mode-btn');
-            if (penBtn) {
-                if (isCezali) {
-                    penBtn.innerText = "Cezalı: Açık";
-                    penBtn.classList.add('btn-penalty-on');
-                } else {
-                    penBtn.innerText = "Cezalı: Kapalı";
-                    penBtn.classList.remove('btn-penalty-on');
-                }
-            }
-        }
-
         function toggleGameMode() {
             if (netMode === 'client') {
                 showToast("Oyun modunu oda kurucusu değiştirebilir.");
@@ -4691,9 +4788,16 @@ function renderMeldsBoard() {
             for (let s = 0; s < seatCount; s++) {
                 const col = document.createElement('div');
                 col.className = 'meld-player-col';
+                col.style.display = 'flex';
+                col.style.flexDirection = 'row';
+                col.style.flexWrap = 'wrap';
+                col.style.alignItems = 'flex-start';
+                col.style.alignContent = 'flex-start';
+                col.style.overflow = 'visible';
+
                 const pName = safePlayers[s]?.name || `Koltuk ${s + 1}`;
                 const badgeHtml = (typeof formatOpeningBadgeHtml === 'function') ? formatOpeningBadgeHtml(s) : '';
-                col.innerHTML = `<div class="meld-player-col-title"><span>${pName}</span>${badgeHtml}</div>`;
+                col.innerHTML = `<div class="meld-player-col-title" style="width:100%;flex:0 0 100%;"><span>${pName}</span>${badgeHtml}</div>`;
 
                 const seatMelds = tableMelds.filter(m => m && m.ownerSeat === s);
                 const seriesMelds = seatMelds.filter(m => m.type !== 'pair');
@@ -4708,6 +4812,8 @@ function renderMeldsBoard() {
                         }
                         const grp = document.createElement('div');
                         grp.className = meld.type === 'pair' ? 'meld-group pair-meld' : 'meld-group';
+                        grp.style.flex = '0 1 auto';
+                        grp.style.maxWidth = '100%';
                         grp.dataset.meldId = meld.id;
                         if (tableIdx >= 0) grp.dataset.meldIndex = String(tableIdx);
                         meld.tiles.forEach(t => {
@@ -4719,11 +4825,17 @@ function renderMeldsBoard() {
                     });
                 };
 
-                appendMeldList(seriesMelds, col);
+                if (seriesMelds.length > 0) {
+                    const seriesRow = document.createElement('div');
+                    seriesRow.className = 'meld-series-wrap';
+                    seriesRow.style.cssText = 'display:flex;flex-direction:row;flex-wrap:wrap;align-items:flex-start;align-content:flex-start;gap:3px 4px;width:100%;min-width:0;';
+                    appendMeldList(seriesMelds, seriesRow);
+                    col.appendChild(seriesRow);
+                }
                 if (seriesMelds.length > 0 && pairMelds.length > 0) {
                     const spacer = document.createElement('div');
                     spacer.className = 'meld-type-spacer';
-                    spacer.style.cssText = 'flex-basis:100%;height:8px;min-width:12px;';
+                    spacer.style.cssText = 'flex-basis:100%;height:4px;min-width:12px;';
                     col.appendChild(spacer);
                 }
                 if (pairMelds.length > 0) {
@@ -4736,7 +4848,9 @@ function renderMeldsBoard() {
             }
 
             board.appendChild(grid);
-            if (typeof fitPcMeldTiles === 'function') fitPcMeldTiles();
+            if (typeof fitPcMeldTiles === 'function') {
+                requestAnimationFrame(() => requestAnimationFrame(() => fitPcMeldTiles()));
+            }
         }
 
         const deckPileEl = document.getElementById('deck-pile');
@@ -4836,7 +4950,7 @@ function renderMeldsBoard() {
             ghost.style.top = e.clientY + 'px';
         }
 
- window.addEventListener('pointermove', (e) => {
+        window.addEventListener('pointermove', (e) => {
             if (!dragState.active) return;
             const dx = Math.abs(e.clientX - dragState.startX);
             const dy = Math.abs(e.clientY - dragState.startY);
@@ -4945,8 +5059,10 @@ function renderMeldsBoard() {
             resetDragState();
 
             if (wasFromLeftDiscard) {
+                const dropSlot = (wasMoved && typeof targetSlot === 'number') ? targetSlot : null;
                 if (wasMoved && (targetSlot !== null || overMeldsBoard || overDiscard === 'right')) {
-                    drawFromLeftDiscard();
+                    if (dropSlot !== null) window.__lastDropTargetSlot = dropSlot;
+                    drawFromLeftDiscard(dropSlot);
                     if (targetSlot !== null && netMode === 'solo') {
                         const lastIdx = rack.map((t, i) => t ? i : -1).filter(i => i >= 0).pop();
                         if (typeof lastIdx === 'number' && lastIdx !== targetSlot) {
@@ -4955,7 +5071,7 @@ function renderMeldsBoard() {
                         }
                     }
                 } else if (!wasMoved) {
-                    drawFromLeftDiscard();
+                    drawFromLeftDiscard(null);
                 }
                 return;
             }
@@ -5067,8 +5183,8 @@ function renderMeldsBoard() {
             }
         }
 
-        // 1. Tek Tuşla El Aç / Per İndir
- function openHandFromRack() {
+       // 1. Tek Tuşla El Aç / Per İndir
+        function openHandFromRack() {
             if (!isMyTurn()) {
                 showToast("El açmak için sıranın sende olması gerekir!");
                 return;
@@ -5126,7 +5242,7 @@ function renderMeldsBoard() {
                 t.color === indicatorTile.color && t.number === indicatorTile.number
             );
 
-           if (hasPlayerOpened && modeUsed === 'pair') {
+            if (hasPlayerOpened && modeUsed === 'pair') {
                 const pairOwnerIdx = Array.isArray(players)
                     ? players.findIndex(p => p && (p.openedByPairs || p.hasOpenedPairs))
                     : -1;
@@ -5254,8 +5370,26 @@ function renderMeldsBoard() {
                 const wasAlreadyOpened = hasPlayerOpened;
                 hasPlayerOpened = true;
                 createdMelds.forEach(m => tableMelds.push(m));
-                if (!wasAlreadyOpened && usedLeftTileObj && typeof openedWithDiscard === 'function') {
-                    openedWithDiscard(mySeatIndex, usedLeftTileObj, modeUsed === 'pair');
+                if (!wasAlreadyOpened && usedLeftTileObj) {
+                    if (typeof openedWithDiscard === 'function') {
+                        openedWithDiscard(mySeatIndex, usedLeftTileObj, modeUsed === 'pair');
+                    }
+                    const lastDisc = window.__lastDiscardedTile;
+                    if (lastDisc && lastDisc.tile && lastDisc.tile.id === usedLeftTileObj.id) {
+                        const throwerSeat = lastDisc.seatIndex;
+                        const usedCount = createdMelds.reduce((sum, m) => {
+                            return sum + (Array.isArray(m.tiles) ? m.tiles.filter(t => t && t.id === usedLeftTileObj.id).length : 0);
+                        }, 0);
+                        const countForPenalty = Math.max(1, usedCount);
+                        const penaltyPts = countForPenalty * 10;
+                        const throwerName = getSeatDisplayName(throwerSeat, true);
+                        const openerName = getSeatDisplayName(mySeatIndex, true);
+                        if (typeof applyPenaltyForSeat === 'function') {
+                            applyPenaltyForSeat(throwerSeat, penaltyPts, `${openerName} yandan aldığı taşla el açtı: ${throwerName} +${penaltyPts} ceza.`);
+                        } else if (throwerSeat === mySeatIndex) {
+                            reportPenalty(penaltyPts, `Yandan alınan taşla el açıldı (+${penaltyPts})`, false);
+                        }
+                    }
                 }
                 if (modeUsed === 'pair') {
                     openedByPairs = true;
@@ -6266,8 +6400,29 @@ function discardTileByIndex(index, discardSide = 'right') {
                     showToast("Yandan aldığın taşı sağa atamazsın; sol tarafa geri bırakmalısın!");
                     return;
                 }
-                failedSideOpen = true;
                 tookFromLeftTile = null;
+                hasDrawnThisTurn = false;
+                if (typeof hostTurnHasDrawn !== 'undefined') hostTurnHasDrawn = false;
+                discarded.isFaceDown = false;
+                if (discarded.id === newlyDrawnTileId) newlyDrawnTileId = null;
+                rack[index] = null;
+
+                window.__lastDiscardedTile = {
+                    seatIndex: mySeatIndex,
+                    tile: discarded,
+                    at: Date.now()
+                };
+
+                const leftSlot = document.getElementById('left-discard-slot');
+                if (leftSlot) {
+                    leftSlot.innerHTML = '';
+                    leftSlot.appendChild(createTileElement(discarded, -1));
+                }
+
+                renderRack();
+                updateTurnUI();
+                showToast("Yandan aldığın taşı geri bıraktın; şimdi ortadan taş çekip devam edebilirsin.");
+                return;
             } else if (discardSide === 'left') {
                 showToast("Normal taş atışı sağ tarafa yapılmalıdır.");
                 return;
@@ -6298,7 +6453,6 @@ function discardTileByIndex(index, discardSide = 'right') {
                 hasDrawnThisTurn = false;
                 updateTurnUI();
                 const threwActualOkey = isActualOkey(discarded);
-                // Kural: Masadaki pere işlenebilir taş atan oyuncu 101 ceza alır (eli açmış olması gerekmez)
                 const wasPlayableOnTable = !threwActualOkey && isTilePlayableOnTable(discarded);
                 const didFinishHand = (remainingTiles.length === 0 && hasPlayerOpened);
                 const discardSlot = document.getElementById('discard-slot');
@@ -6365,48 +6519,78 @@ function sortBySeries() {
             if (typeof hideFlipMenu === 'function') hideFlipMenu();
 
             const allTiles = rack.filter(t => t !== null);
+            if (allTiles.length === 0) {
+                renderRack();
+                return;
+            }
+
             const okeys = allTiles.filter(t => isActualOkey(t));
             const pool = allTiles.filter(t => !isActualOkey(t));
             const okeyVal = Number(okeyTile?.number) || 13;
+            const threshold = (typeof currentMinSeriesThreshold === 'number' && currentMinSeriesThreshold > 0)
+                ? currentMinSeriesThreshold
+                : 101;
+            const silerThreshold = OKEY101_RULES?.seriesSilerThreshold ?? 150;
+
             const tileKey = (t) => (t && t.id !== undefined && t.id !== null) ? t.id : t;
             const normColor = (t) => String(getEffectiveTile(t).color || '').trim().toLowerCase();
             const normNum = (t) => Number(getEffectiveTile(t).number);
+            const tilePenaltyVal = (t) => {
+                if (!t) return 0;
+                if (isActualOkey(t)) return okeyVal;
+                if (t.isFakeOkey) return Number(okeyTile?.number) || 0;
+                return Number(t.number) || 0;
+            };
 
-            let candidates = [];
+            const totalHandVal = allTiles.reduce((sum, t) => sum + tilePenaltyVal(t), 0);
 
             const colorList = (Array.isArray(COLORS) && COLORS.length > 0)
                 ? COLORS.map(c => String(c).trim().toLowerCase())
                 : [...new Set(pool.map(normColor).filter(Boolean))];
 
-            // 1. Aynı renk ardışık seri adayları (tüm geçerli alt seriler)
-            for (const color of colorList) {
-                const colorTiles = pool.filter(t => normColor(t) === color);
-                const byNum = {};
-                colorTiles.forEach(t => {
-                    const n = normNum(t);
-                    if (!Number.isFinite(n)) return;
-                    if (!byNum[n]) byNum[n] = [];
-                    byNum[n].push(t);
+            const candMap = new Map();
+            const addCandidate = (tiles, okeySlots, points, isWild) => {
+                const valid = tiles.every(Boolean);
+                if (!valid || tiles.length < 3) return;
+                const keys = tiles.map(tileKey);
+                if (new Set(keys).size !== keys.length) return;
+                const sig = `${isWild ? 'W' : 'P'}:${keys.join(',')}`;
+                if (candMap.has(sig)) return;
+                candMap.set(sig, {
+                    tiles,
+                    keys,
+                    okeySlots,
+                    okeysNeeded: okeySlots.length,
+                    points,
+                    tileCount: tiles.length,
+                    isWild
                 });
+            };
 
-                const nums = Object.keys(byNum).map(Number).sort((a, b) => a - b);
+            // 1. Okeysiz ardışık seriler (aynı renk, 12-13-1 yok)
+            for (const color of colorList) {
+                const byNum = new Map();
+                for (const t of pool) {
+                    if (normColor(t) !== color) continue;
+                    const n = normNum(t);
+                    if (!Number.isFinite(n)) continue;
+                    if (!byNum.has(n)) byNum.set(n, []);
+                    byNum.get(n).push(t);
+                }
+
+                const nums = Array.from(byNum.keys()).sort((a, b) => a - b);
                 let run = [];
                 for (let i = 0; i <= nums.length; i++) {
                     if (i < nums.length && (run.length === 0 || nums[i] === run[run.length - 1] + 1)) {
                         run.push(nums[i]);
                     } else {
                         if (run.length >= 3) {
-                            for (let start = 0; start <= run.length - 3; start++) {
-                                for (let end = start + 3; end <= run.length; end++) {
-                                    const subRun = run.slice(start, end);
-                                    const tiles = subRun.map(n => byNum[n][0]);
-                                    const pts = subRun.reduce((a, b) => a + b, 0);
-                                    candidates.push({
-                                        tiles,
-                                        points: pts,
-                                        tieScore: pts + tiles.length * 0.001,
-                                        okeysNeeded: 0
-                                    });
+                            for (let s = 0; s <= run.length - 3; s++) {
+                                for (let e = s + 3; e <= run.length; e++) {
+                                    const sub = run.slice(s, e);
+                                    const tiles = sub.map(n => byNum.get(n)[0]);
+                                    const pts = sub.reduce((a, b) => a + b, 0);
+                                    addCandidate(tiles, [], pts, false);
                                 }
                             }
                         }
@@ -6415,154 +6599,199 @@ function sortBySeries() {
                 }
             }
 
-            // 2. Farklı renk aynı sayı per adayları (3'lü ve 4'lü)
+            // 2. Okeysiz farklı renk aynı sayı grupları (3'lü ve 4'lü)
             for (let num = 1; num <= 13; num++) {
-                const sameNum = pool.filter(t => normNum(t) === num);
-                const uniqueByColor = {};
-                sameNum.forEach(t => {
+                const byColor = new Map();
+                for (const t of pool) {
+                    if (normNum(t) !== num) continue;
                     const c = normColor(t);
-                    if (c && !uniqueByColor[c]) uniqueByColor[c] = t;
-                });
-                const distinctTiles = Object.values(uniqueByColor);
-                if (distinctTiles.length >= 3) {
-                    const pts = num * distinctTiles.length;
-                    candidates.push({
-                        tiles: distinctTiles,
-                        points: pts,
-                        tieScore: pts + distinctTiles.length * 0.001,
-                        okeysNeeded: 0
-                    });
-                    if (distinctTiles.length === 4) {
+                    if (c && !byColor.has(c)) byColor.set(c, t);
+                }
+                const distinct = Array.from(byColor.values());
+                if (distinct.length >= 3) {
+                    addCandidate(distinct, [], num * distinct.length, false);
+                    if (distinct.length === 4) {
                         for (let skip = 0; skip < 4; skip++) {
-                            const sub3 = distinctTiles.filter((_, idx) => idx !== skip);
-                            const subPts = num * 3;
-                            candidates.push({
-                                tiles: sub3,
-                                points: subPts,
-                                tieScore: subPts + 3 * 0.001,
-                                okeysNeeded: 0
-                            });
+                            const sub3 = distinct.filter((_, idx) => idx !== skip);
+                            addCandidate(sub3, [], num * 3, false);
                         }
                     }
                 }
             }
 
-            // 3. Okey destekli adaylar (gerçek puanıyla)
+            // 3. Okey destekli adaylar (uçtan, aralıktan ve çifte okey ile tamamlama)
             if (okeys.length >= 1) {
+                // 3a. Grup tamamlama (2+ renk -> 3'lü veya 4'lü)
                 for (let num = 1; num <= 13; num++) {
-                    const sameNum = pool.filter(t => normNum(t) === num);
-                    const uniqueByColor = {};
-                    sameNum.forEach(t => {
+                    const byColor = new Map();
+                    for (const t of pool) {
+                        if (normNum(t) !== num) continue;
                         const c = normColor(t);
-                        if (c && !uniqueByColor[c]) uniqueByColor[c] = t;
-                    });
-                    const distinct = Object.values(uniqueByColor);
+                        if (c && !byColor.has(c)) byColor.set(c, t);
+                    }
+                    const distinct = Array.from(byColor.values());
                     if (distinct.length >= 2) {
                         for (let i = 0; i < distinct.length; i++) {
                             for (let j = i + 1; j < distinct.length; j++) {
-                                const pts = num * 2 + okeyVal;
-                                candidates.push({
-                                    tiles: [distinct[i], distinct[j]],
-                                    points: pts,
-                                    tieScore: pts + 3 * 0.001,
-                                    okeysNeeded: 1,
-                                    okeyPos: 'end'
-                                });
+                                const pair = [distinct[i], distinct[j]];
+                                addCandidate(pair, [2], num * 2 + okeyVal, true);
+                                if (okeys.length >= 2 && distinct.length >= 3) {
+                                    const third = distinct.find((_, k) => k !== i && k !== j);
+                                    if (third) {
+                                        addCandidate([pair[0], pair[1], third], [3, 4], num * 3 + okeyVal * 2, true);
+                                    }
+                                }
                             }
                         }
                     }
                 }
+
+                // 3b. Seri tamamlama (bitişik, 1 taş aralıklı ve 2 okeyli uzatmalar)
                 for (const color of colorList) {
-                    const colorTiles = pool.filter(t => normColor(t) === color);
-                    const byNum = {};
-                    colorTiles.forEach(t => {
+                    const byNum = new Map();
+                    for (const t of pool) {
+                        if (normColor(t) !== color) continue;
                         const n = normNum(t);
-                        if (!Number.isFinite(n)) return;
-                        if (!byNum[n]) byNum[n] = t;
-                    });
-                    const nums = Object.keys(byNum).map(Number).sort((a, b) => a - b);
+                        if (Number.isFinite(n) && !byNum.has(n)) byNum.set(n, t);
+                    }
+                    const nums = Array.from(byNum.keys()).sort((a, b) => a - b);
+
                     for (let i = 0; i < nums.length; i++) {
                         for (let j = i + 1; j < nums.length; j++) {
-                            const n1 = nums[i], n2 = nums[j];
+                            const n1 = nums[i];
+                            const n2 = nums[j];
+                            const t1 = byNum.get(n1);
+                            const t2 = byNum.get(n2);
+
+                            // Bitişik ikili -> uçtan 3'lü veya 4'lü (ör. 12-13 + Okey, veya 10 + 12-13 + Okey)
                             if (n2 - n1 === 1) {
                                 if (n2 < 13) {
-                                    const pts = n1 + n2 + okeyVal;
-                                    candidates.push({ tiles: [byNum[n1], byNum[n2]], points: pts, tieScore: pts + 3 * 0.001, okeysNeeded: 1, okeyPos: 'end' });
-                                } else if (n1 > 1) {
-                                    const pts = okeyVal + n1 + n2;
-                                    candidates.push({ tiles: [byNum[n1], byNum[n2]], points: pts, tieScore: pts + 3 * 0.001, okeysNeeded: 1, okeyPos: 'start' });
+                                    addCandidate([t1, t2], [2], n1 + n2 + okeyVal, true);
+                                    if (n1 > 1 && byNum.has(n1 - 1)) {
+                                        addCandidate([byNum.get(n1 - 1), t1, t2], [3], (n1 - 1) + n1 + n2 + okeyVal, true);
+                                    }
                                 }
-                            } else if (n2 - n1 === 2) {
-                                const pts = n1 + okeyVal + n2;
-                                candidates.push({ tiles: [byNum[n1], byNum[n2]], points: pts, tieScore: pts + 3 * 0.001, okeysNeeded: 1, okeyPos: 'middle' });
+                                if (n1 > 1) {
+                                    addCandidate([t1, t2], [0], okeyVal + n1 + n2, true);
+                                    if (n2 < 13 && byNum.has(n2 + 1)) {
+                                        addCandidate([t1, t2, byNum.get(n2 + 1)], [3], n1 + n2 + (n2 + 1) + okeyVal, true);
+                                    }
+                                }
+                                if (okeys.length >= 2) {
+                                    if (n1 > 1 && n2 < 13) {
+                                        addCandidate([t1, t2], [0, 3], okeyVal * 2 + n1 + n2, true);
+                                    } else if (n2 + 2 <= 13) {
+                                        addCandidate([t1, t2], [2, 3], n1 + n2 + okeyVal * 2, true);
+                                    } else if (n1 - 2 >= 1) {
+                                        addCandidate([t1, t2], [0, 1], okeyVal * 2 + n1 + n2, true);
+                                    }
+                                }
+                            }
+
+                            // 1 taş boşluk -> araya okey (ör. 10 - [Okey] - 12, ve varsa 13 eklenerek 10-11-12-13)
+                            if (n2 - n1 === 2) {
+                                const mid = n1 + 1;
+                                const baseTiles = [t1, t2];
+                                const basePts = n1 + mid + n2;
+                                addCandidate(baseTiles, [1], basePts, true);
+                                if (n2 < 13 && byNum.has(n2 + 1)) {
+                                    const t3 = byNum.get(n2 + 1);
+                                    addCandidate([t1, t2, t3], [1], basePts + (n2 + 1), true);
+                                }
+                                if (n1 > 1 && byNum.has(n1 - 1)) {
+                                    const t0 = byNum.get(n1 - 1);
+                                    addCandidate([t0, t1, t2], [2], (n1 - 1) + basePts, true);
+                                }
                             }
                         }
                     }
                 }
             }
 
-            candidates.sort((a, b) => b.tieScore - a.tieScore);
-            if (candidates.length > 120) candidates = candidates.slice(0, 120);
+            const candidates = Array.from(candMap.values()).sort((a, b) => {
+                const effA = a.points - a.okeysNeeded * 6;
+                const effB = b.points - b.okeysNeeded * 6;
+                return (effB - effA) || (b.tileCount - a.tileCount);
+            });
 
-            let bestScore = -1;
-            let bestTie = -1;
+            // Duruma göre (2 ayrı per vs tek uzun seri) en iyi çakışmasız seçimi ara
+            let bestObjective = -Infinity;
             let bestSelection = [];
+            const startTime = Date.now();
 
-            function searchBest(idx, usedMask, okeysUsed, currentScore, currentTie, currentList) {
-                if (currentScore > bestScore || (currentScore === bestScore && currentTie > bestTie)) {
-                    bestScore = currentScore;
-                    bestTie = currentTie;
-                    bestSelection = [...currentList];
+            function scoreSelection(list, okeysUsed) {
+                let pts = 0;
+                let tilesUsed = 0;
+                for (const c of list) {
+                    pts += c.points;
+                    tilesUsed += c.tileCount + c.okeysNeeded;
                 }
-                if (idx >= candidates.length) return;
+                const remainingPenalty = Math.max(0, totalHandVal - pts);
+                const barajBonus = pts >= threshold ? 80 : pts * 0.35;
+                const silerBonus = pts >= silerThreshold ? 40 : 0;
+                const okeyEfficiency = okeysUsed * 4;
+                const meldCountBonus = list.length * 1.5;
+                return pts + barajBonus + silerBonus + tilesUsed * 1.2 + meldCountBonus - remainingPenalty * 0.45 - okeyEfficiency;
+            }
 
-                let maxPossible = currentScore;
-                for (let k = idx; k < candidates.length; k++) maxPossible += candidates[k].points;
-                if (maxPossible < bestScore) return;
+            function searchBest(idx, usedMask, okeysUsed, currentPts, currentList) {
+                if (currentList.length > 0) {
+                    const obj = scoreSelection(currentList, okeysUsed);
+                    if (obj > bestObjective) {
+                        bestObjective = obj;
+                        bestSelection = currentList.slice();
+                    }
+                }
+                if (idx >= candidates.length || currentList.length >= 7) return;
+                if (Date.now() - startTime > 35) return;
+
+                let upperPts = currentPts;
+                for (let k = idx; k < Math.min(candidates.length, idx + 24); k++) {
+                    upperPts += candidates[k].points;
+                }
+                if (upperPts < threshold && bestObjective >= threshold + 80) return;
 
                 for (let i = idx; i < candidates.length; i++) {
                     const cand = candidates[i];
                     if (okeysUsed + cand.okeysNeeded > okeys.length) continue;
                     let conflict = false;
-                    for (const t of cand.tiles) {
-                        if (usedMask.has(tileKey(t))) { conflict = true; break; }
+                    for (const k of cand.keys) {
+                        if (usedMask.has(k)) { conflict = true; break; }
                     }
                     if (conflict) continue;
 
-                    cand.tiles.forEach(t => usedMask.add(tileKey(t)));
+                    for (const k of cand.keys) usedMask.add(k);
                     currentList.push(cand);
-                    searchBest(
-                        i + 1,
-                        usedMask,
-                        okeysUsed + cand.okeysNeeded,
-                        currentScore + cand.points,
-                        currentTie + cand.tieScore,
-                        currentList
-                    );
+                    searchBest(i + 1, usedMask, okeysUsed + cand.okeysNeeded, currentPts + cand.points, currentList);
                     currentList.pop();
-                    cand.tiles.forEach(t => usedMask.delete(tileKey(t)));
+                    for (const k of cand.keys) usedMask.delete(k);
                 }
             }
 
-            searchBest(0, new Set(), 0, 0, 0, []);
+            searchBest(0, new Set(), 0, 0, []);
 
             const usedIds = new Set();
-            const okeyPool = [...okeys];
+            const okeyPool = okeys.slice();
             const readyBlocks = [];
-            bestSelection.sort((a, b) => b.points - a.points);
 
-           for (const sel of bestSelection) {
-                const blockTiles = [...sel.tiles];
-                if (sel.okeysNeeded === 1 && okeyPool.length > 0) {
-                    const ok = okeyPool.pop();
-                    if (sel.okeyPos === 'start') blockTiles.unshift(ok);
-                    else if (sel.okeyPos === 'middle') blockTiles.splice(1, 0, ok);
-                    else blockTiles.push(ok);
+            const orderedSelection = bestSelection.slice().sort((a, b) => b.points - a.points);
+            for (const sel of orderedSelection) {
+                const blockTiles = sel.tiles.slice();
+                if (sel.okeysNeeded > 0 && okeyPool.length >= sel.okeysNeeded) {
+                    const slots = sel.okeySlots.slice().sort((a, b) => a - b);
+                    for (const pos of slots) {
+                        const ok = okeyPool.pop();
+                        if (!ok) break;
+                        const insertAt = Math.max(0, Math.min(blockTiles.length, pos));
+                        blockTiles.splice(insertAt, 0, ok);
+                    }
                 }
                 if (typeof evaluateGroup === 'function' && evaluateGroup(blockTiles) <= 0) {
-                    if (sel.okeysNeeded === 1 && blockTiles.length >= 2) {
-                        const okeyIdx = blockTiles.findIndex(t => isActualOkey(t));
-                        if (okeyIdx !== -1) okeyPool.push(blockTiles[okeyIdx]);
+                    for (let i = blockTiles.length - 1; i >= 0; i--) {
+                        if (isActualOkey(blockTiles[i])) {
+                            okeyPool.push(blockTiles[i]);
+                            blockTiles.splice(i, 1);
+                        }
                     }
                     continue;
                 }
@@ -6570,17 +6799,17 @@ function sortBySeries() {
                 readyBlocks.push(blockTiles);
             }
 
-            // searchBest sonrası readyBlocks'u kurduktan sonra, artan pool içinde kalan net perleri ekle:
+            // Artan taşlardan tam grup (3-4 aynı sayı, farklı renk) çıkarsa ekle
             const remainingPool = pool.filter(t => !usedIds.has(tileKey(t)));
-            const extraGroupsByNum = {};
+            const extraGroupsByNum = new Map();
             for (const t of remainingPool) {
                 const n = normNum(t);
                 const c = normColor(t);
                 if (!Number.isFinite(n) || !c) continue;
-                if (!extraGroupsByNum[n]) extraGroupsByNum[n] = new Map();
-                if (!extraGroupsByNum[n].has(c)) extraGroupsByNum[n].set(c, t);
+                if (!extraGroupsByNum.has(n)) extraGroupsByNum.set(n, new Map());
+                if (!extraGroupsByNum.get(n).has(c)) extraGroupsByNum.get(n).set(c, t);
             }
-            for (const [, colorMap] of Object.entries(extraGroupsByNum)) {
+            for (const [, colorMap] of extraGroupsByNum.entries()) {
                 if (colorMap.size >= 3) {
                     const grp = Array.from(colorMap.values());
                     if (typeof evaluateGroup !== 'function' || evaluateGroup(grp) > 0) {
@@ -6590,8 +6819,16 @@ function sortBySeries() {
                 }
             }
 
-            const leftovers = [...okeyPool, ...pool.filter(t => !usedIds.has(tileKey(t)))];
-            leftovers.sort((a, b) => normNum(b) - normNum(a));
+           // Kalan taşları (çöpleri) 13 -> 1 (büyükten küçüğe) sıralayıp sona al
+           const rawLeftovers = [...okeyPool, ...pool.filter(t => !usedIds.has(tileKey(t)))];
+            const leftovers = orderConnectedComponent(rawLeftovers).slice().sort((a, b) => {
+                const aWild = isActualOkey(a) ? 1 : 0;
+                const bWild = isActualOkey(b) ? 1 : 0;
+                if (aWild !== bWild) return bWild - aWild;
+                const numDiff = normNum(b) - normNum(a);
+                if (numDiff !== 0) return numDiff;
+                return String(normColor(a)).localeCompare(String(normColor(b)));
+            });
             placeBlocksOnRack(readyBlocks, leftovers);
         }
 
@@ -6843,7 +7080,7 @@ function sortBySeries() {
         }
 
         function getColorName(color) {
-            return ({ red: 'Kırmızı', blue: 'Mavi', black: 'Siyah', yellow: 'Sarı' })[color] || '';
+            return ({ red: 'Kırmızı', blue: 'Mavi', black: 'Siyah', yellow: 'Yeşi' })[color] || '';
         }
 
         let localAudioStream = null, voiceEnabled = false, voiceCalls = {}, tableChatHistory = [], isChatPopupOpen = false;
