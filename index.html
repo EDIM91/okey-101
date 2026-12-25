@@ -3071,16 +3071,14 @@ function applyPenalty(seatIndex, amount, reason, isInGamePenalty = true) {
                 window.__lastLeftTake = null;
                 tookFromLeftTile = null;
 
-                const pen = OKEY101_RULES.failedSideOpenPenalty;
-                applyPenalty(seatIdx, pen, `Yandan taş alıp açamadı, geri bıraktı (+${pen})`, true);
-
+               
                 // Sıra oyuncuda kalır; yandan alınan taş iade edildi, oyuncu ortadan kendi çekecek
                 currentTurnSeat = seatIdx;
                 hasDrawnThisTurn = false;
                 hostTurnHasDrawn = false;
                 turnLayOffCounts = {};
                 if (currentTurnSeat === mySeatIndex) notifyMyTurn();
-                broadcastGameState(`${p.name}, yandan taş alıp açamadı (+${pen} ceza). Taş iade edildi, ortadan taş çek.`);
+              broadcastGameState(`${p.name}, yandan taş alıp açamadı. Taş iade edildi.`);
                 return;
             }
 
@@ -4243,6 +4241,9 @@ function drawFromLeftDiscard(targetSlot = null) {
 
             const msgSpan = document.createElement('span');
             msgSpan.textContent = rawMsg;
+            msgSpan.style.overflow = 'hidden';
+            msgSpan.style.textOverflow = 'ellipsis';
+            msgSpan.style.whiteSpace = 'nowrap';
 
             const closeBtn = document.createElement('button');
             closeBtn.type = 'button';
@@ -4261,15 +4262,28 @@ function drawFromLeftDiscard(targetSlot = null) {
             el.appendChild(msgSpan);
             el.appendChild(closeBtn);
 
+            const topBarEl = document.querySelector('.top-bar');
+            const tlBoxEl = document.getElementById('corner-tl');
+            const topBarBottom = topBarEl ? topBarEl.getBoundingClientRect().bottom : 40;
+            const cornerRect = tlBoxEl ? tlBoxEl.getBoundingClientRect() : null;
+            const gapTop = cornerRect
+                ? Math.max(topBarBottom + 2, cornerRect.top + (cornerRect.height - 34) / 2)
+                : topBarBottom + 6;
+            const availableWidth = cornerRect
+                ? Math.max(140, window.innerWidth - (cornerRect.right * 2) - 16)
+                : Math.min(440, window.innerWidth - 260);
+
             el.style.setProperty('position', 'fixed', 'important');
             el.style.setProperty('left', '50%', 'important');
-            el.style.setProperty('top', '41%', 'important');
+            el.style.setProperty('top', `${Math.round(gapTop)}px`, 'important');
             el.style.setProperty('right', 'auto', 'important');
             el.style.setProperty('bottom', 'auto', 'important');
-            el.style.setProperty('transform', 'translate(-50%, -50%)', 'important');
+            el.style.setProperty('transform', 'translateX(-50%)', 'important');
+            el.style.setProperty('max-width', `${Math.round(availableWidth)}px`, 'important');
             el.style.setProperty('z-index', '99990', 'important');
             el.style.setProperty('text-align', 'center', 'important');
             el.style.setProperty('display', 'flex', 'important');
+            el.style.setProperty('align-items', 'center', 'important');
             if (toastTimer) clearTimeout(toastTimer);
             const effectiveMs = Math.max(Number(durationMs) || 0, 10000);
             toastTimer = setTimeout(() => { el.style.setProperty('display', 'none', 'important'); }, effectiveMs);
@@ -4468,7 +4482,7 @@ const OKEY101_RULES = Object.freeze({
     unopenedPairAndOkeyFinish: 808,
 
     // Siler ödülleri
-    seriesSilerThreshold: 150,
+    seriesSilerThreshold: 151,
     pairSilerThreshold: 7,
     silerBonus: -101,
 
@@ -6377,141 +6391,173 @@ function evaluateGroup(tiles) {
         }
 
 function discardTileByIndex(index, discardSide = 'right') {
-            if (index === null || rack[index] === null) return;
-            if (!isMyTurn()) {
-                showToast("Sıra sende değil!");
-                return;
+    if (index === null || rack[index] === null) return;
+    if (!isMyTurn()) {
+        showToast("Sıra sende değil!");
+        return;
+    }
+
+    if (!hasDrawnThisTurn) {
+        showToast("Taş atmak için önce yerden veya soldan taş çekmelisin.");
+        return;
+    }
+
+    const discarded = rack[index];
+
+    let failedSideOpen = false;
+    if (tookFromLeftTile && !hasPlayerOpened) {
+        if (discarded.id !== tookFromLeftTile.id) {
+            showToast("El açamadığın için yandan aldığın taşı sol tarafa geri bırakmalısın!");
+            return;
+        }
+        if (discardSide !== 'left') {
+            showToast("Yandan aldığın taşı sağa atamazsın; sol tarafa geri bırakmalısın!");
+            return;
+        }
+        failedSideOpen = true;
+        tookFromLeftTile = null;
+        window.__lastLeftTake = null;
+        discarded.isFaceDown = false;
+        if (discarded.id === newlyDrawnTileId) newlyDrawnTileId = null;
+        rack[index] = null;
+
+        window.__lastDiscardedTile = {
+            seatIndex: mySeatIndex,
+            tile: discarded,
+            at: Date.now()
+        };
+
+        const leftSlot = document.getElementById('left-discard-slot');
+        if (leftSlot) {
+            leftSlot.innerHTML = '';
+            leftSlot.appendChild(createTileElement(discarded, -1));
+        }
+
+        const remainingTiles = rack.filter(t => t !== null);
+        const remainingSum = remainingTiles.reduce(
+            (acc, t) => acc + (isActualOkey(t) ? 101 : (t.isFakeOkey ? (okeyTile?.number || 0) : (Number(t.number) || 0))),
+            0
+        );
+
+        if (netMode === 'solo') {
+            hasDrawnThisTurn = false;
+            if (typeof hostTurnHasDrawn !== 'undefined') hostTurnHasDrawn = false;
+            const seatCount = (Array.isArray(players) && players.length > 0) ? players.length : maxSeats;
+            const leftSeat = (mySeatIndex - 1 + seatCount) % seatCount;
+            if (players[leftSeat] && Array.isArray(players[leftSeat].discardPile)) {
+                players[leftSeat].discardPile.push(discarded);
             }
-
-            if (!hasDrawnThisTurn) {
-                showToast("Taş atmak için önce yerden veya soldan taş çekmelisin.");
-                return;
-            }
-
-            const discarded = rack[index];
-
-            let failedSideOpen = false;
-            if (tookFromLeftTile && !hasPlayerOpened) {
-                if (discarded.id !== tookFromLeftTile.id) {
-                    showToast("El açamadığın için yandan aldığın taşı sol tarafa geri bırakmalısın!");
-                    return;
-                }
-                if (discardSide !== 'left') {
-                    showToast("Yandan aldığın taşı sağa atamazsın; sol tarafa geri bırakmalısın!");
-                    return;
-                }
-                tookFromLeftTile = null;
-                hasDrawnThisTurn = false;
-                if (typeof hostTurnHasDrawn !== 'undefined') hostTurnHasDrawn = false;
-                discarded.isFaceDown = false;
-                if (discarded.id === newlyDrawnTileId) newlyDrawnTileId = null;
-                rack[index] = null;
-
-                window.__lastDiscardedTile = {
-                    seatIndex: mySeatIndex,
-                    tile: discarded,
-                    at: Date.now()
-                };
-
-                const leftSlot = document.getElementById('left-discard-slot');
-                if (leftSlot) {
-                    leftSlot.innerHTML = '';
-                    leftSlot.appendChild(createTileElement(discarded, -1));
-                }
-
-                renderRack();
-                updateTurnUI();
-                showToast("Yandan aldığın taşı geri bıraktın; şimdi ortadan taş çekip devam edebilirsin.");
-                return;
-            } else if (discardSide === 'left') {
-                showToast("Normal taş atışı sağ tarafa yapılmalıdır.");
-                return;
-            }
-
-            discarded.isFaceDown = false;
-            if (discarded.id === newlyDrawnTileId) newlyDrawnTileId = null;
-            rack[index] = null;
-            turnLayOffCounts = {};
-
-            window.__lastDiscardedTile = {
-                seatIndex: mySeatIndex,
+            renderRack();
+            updateTurnUI();
+            showToast("Yandan aldığın taşı geri bıraktın; şimdi ortadan taş çekip devam edebilirsin.");
+            return;
+        } else if (netMode === 'host') {
+            processDiscard(mySeatIndex, discarded, remainingTiles.length, remainingSum, true);
+            renderRack();
+            updateTurnUI();
+            return;
+        } else if (netMode === 'client' && hostConn) {
+            hostConn.send({
+                type: 'ACTION_DISCARD',
                 tile: discarded,
-                at: Date.now()
-            };
+                tileCountAfter: remainingTiles.length,
+                remainingSum,
+                failedSideOpen: true
+            });
+            renderRack();
+            updateTurnUI();
+            return;
+        }
+    } else if (discardSide === 'left') {
+        showToast("Normal taş atışı sağ tarafa yapılmalıdır.");
+        return;
+    }
 
-            const remainingTiles = rack.filter(t => t !== null);
-            const remainingSum = remainingTiles.reduce(
-                (acc, t) => acc + (isActualOkey(t) ? 101 : (t.isFakeOkey ? (okeyTile?.number || 0) : (Number(t.number) || 0))),
-                0
-            );
+    discarded.isFaceDown = false;
+    if (discarded.id === newlyDrawnTileId) newlyDrawnTileId = null;
+    rack[index] = null;
+    turnLayOffCounts = {};
 
-            if (discardSide === 'right' && typeof playTileDiscardSound === 'function') {
-                playTileDiscardSound();
+    window.__lastDiscardedTile = {
+        seatIndex: mySeatIndex,
+        tile: discarded,
+        at: Date.now()
+    };
+
+    const remainingTiles = rack.filter(t => t !== null);
+    const remainingSum = remainingTiles.reduce(
+        (acc, t) => acc + (isActualOkey(t) ? 101 : (t.isFakeOkey ? (okeyTile?.number || 0) : (Number(t.number) || 0))),
+        0
+    );
+
+    if (discardSide === 'right' && typeof playTileDiscardSound === 'function') {
+        playTileDiscardSound();
+    }
+
+    if (netMode === 'solo') {
+        hasDrawnThisTurn = false;
+        updateTurnUI();
+        const threwActualOkey = isActualOkey(discarded);
+        const wasPlayableOnTable = !threwActualOkey && isTilePlayableOnTable(discarded);
+        const didFinishHand = (remainingTiles.length === 0 && hasPlayerOpened);
+        const discardSlot = document.getElementById('discard-slot');
+        if (discardSlot) {
+            discardSlot.innerHTML = '';
+            discardSlot.appendChild(createTileElement(discarded, -1));
+        }
+
+        if (!didFinishHand && threwActualOkey) {
+            const _who = getSeatDisplayName(mySeatIndex, true);
+            reportPenalty(101, `${_who}: Gerçek Okey taşını yere attı.`, true);
+        } else if (!didFinishHand && wasPlayableOnTable) {
+            const _who = getSeatDisplayName(mySeatIndex, true);
+            reportPenalty(101, `${_who}: Masaya işlenebilecek işlek taşı yere attı.`, true);
+        }
+
+        if (didFinishHand) {
+            const isPairWin = openedByPairs;
+            let winPts = -101;
+            let winReason = "Normal bitirdi (-101)!";
+            if (isPairWin && threwActualOkey) {
+                winPts = -404;
+                winReason = "Çift açıp Okey atarak bitirdi (-404)!";
+            } else if (threwActualOkey || isPairWin) {
+                winPts = -202;
+                winReason = threwActualOkey ? "Okey atarak bitirdi (-202)!" : "Çift açıp bitirdi (-202)!";
             }
-
-            if (netMode === 'solo') {
-                hasDrawnThisTurn = false;
-                updateTurnUI();
-                const threwActualOkey = isActualOkey(discarded);
-                const wasPlayableOnTable = !threwActualOkey && isTilePlayableOnTable(discarded);
-                const didFinishHand = (remainingTiles.length === 0 && hasPlayerOpened);
-                const discardSlot = document.getElementById('discard-slot');
-                if (discardSlot) {
-                    discardSlot.innerHTML = '';
-                    discardSlot.appendChild(createTileElement(discarded, -1));
+            reportPenalty(winPts, winReason, false);
+            showToast("TEBRİKLER! Elini bitirdin!");
+            openScoreboard("Sen (Pratik)");
+        } else if (deck.length === 0) {
+            if (!hasPlayerOpened) {
+                reportPenalty(202, "El açmadan deste bitti (+202)", false);
+                showToast("Ortada taş bitti! El açmadığın için +202 ceza.");
+                openScoreboard("Deste Bitti");
+            } else {
+                const remPen = calculateMyRemainingPenalty(null);
+                if (remPen > 0) {
+                    reportPenalty(remPen, `Deste bitti, kalan taş cezası (+${remPen})`, false);
                 }
-
-                if (!didFinishHand && threwActualOkey) {
-                    const _who = getSeatDisplayName(mySeatIndex, true);
-                    reportPenalty(101, `${_who}: Gerçek Okey taşını yere attı.`, true);
-                } else if (!didFinishHand && wasPlayableOnTable) {
-                    const _who = getSeatDisplayName(mySeatIndex, true);
-                    reportPenalty(101, `${_who}: Masaya işlenebilecek işlek taşı yere attı.`, true);
-                }
-
-                if (didFinishHand) {
-                    const isPairWin = openedByPairs;
-                    let winPts = -101;
-                    let winReason = "Normal bitirdi (-101)!";
-                    if (isPairWin && threwActualOkey) {
-                        winPts = -404;
-                        winReason = "Çift açıp Okey atarak bitirdi (-404)!";
-                    } else if (threwActualOkey || isPairWin) {
-                        winPts = -202;
-                        winReason = threwActualOkey ? "Okey atarak bitirdi (-202)!" : "Çift açıp bitirdi (-202)!";
-                    }
-                    reportPenalty(winPts, winReason, false);
-                    showToast("TEBRİKLER! Elini bitirdin!");
-                    openScoreboard("Sen (Pratik)");
-                } else if (deck.length === 0) {
-                    if (!hasPlayerOpened) {
-                        reportPenalty(202, "El açmadan deste bitti (+202)", false);
-                        showToast("Ortada taş bitti! El açmadığın için +202 ceza.");
-                        openScoreboard("Deste Bitti");
-                    } else {
-                        const remPen = calculateMyRemainingPenalty(null);
-                        if (remPen > 0) {
-                            reportPenalty(remPen, `Deste bitti, kalan taş cezası (+${remPen})`, false);
-                        }
-                        showToast(`Ortada taş bitti! Kalan taş cezası: +${remPen}`);
-                        openScoreboard("Deste Bitti");
-                    }
-                }
-            } else if (netMode === 'host') {
-                hasDrawnThisTurn = false;
-                processDiscard(mySeatIndex, discarded, remainingTiles.length, remainingSum, failedSideOpen);
-            } else if (netMode === 'client' && hostConn) {
-                hasDrawnThisTurn = false;
-                hostConn.send({
-                    type: 'ACTION_DISCARD',
-                    tile: discarded,
-                    tileCountAfter: remainingTiles.length,
-                    remainingSum,
-                    failedSideOpen
-                });
-                renderRack();
+                showToast(`Ortada taş bitti! Kalan taş cezası: +${remPen}`);
+                openScoreboard("Deste Bitti");
             }
         }
+    } else if (netMode === 'host') {
+        hasDrawnThisTurn = false;
+        processDiscard(mySeatIndex, discarded, remainingTiles.length, remainingSum, failedSideOpen);
+    } else if (netMode === 'client' && hostConn) {
+        hasDrawnThisTurn = false;
+        hostConn.send({
+            type: 'ACTION_DISCARD',
+            tile: discarded,
+            tileCountAfter: remainingTiles.length,
+            remainingSum,
+            failedSideOpen
+        });
+        renderRack();
+    }
+}
+
 
 function sortBySeries() {
             selectedBlockIds = [];
@@ -6548,22 +6594,27 @@ function sortBySeries() {
                 ? COLORS.map(c => String(c).trim().toLowerCase())
                 : [...new Set(pool.map(normColor).filter(Boolean))];
 
-            const candMap = new Map();
-            const addCandidate = (tiles, okeySlots, points, isWild) => {
+           const candMap = new Map();
+            const addCandidate = (tiles, okeySlots, points, isWild, meta = {}) => {
                 const valid = tiles.every(Boolean);
-                if (!valid || tiles.length < 3) return;
+                if (!valid || tiles.length < 2) return;
                 const keys = tiles.map(tileKey);
                 if (new Set(keys).size !== keys.length) return;
-                const sig = `${isWild ? 'W' : 'P'}:${keys.join(',')}`;
+                const okeysNeeded = okeySlots.length;
+                if (tiles.length + okeysNeeded < 3) return;
+                const sig = `${isWild ? 'W' : 'P'}:${meta.kind || 'base'}:${keys.join(',')}:${okeySlots.join('-')}`;
                 if (candMap.has(sig)) return;
                 candMap.set(sig, {
                     tiles,
                     keys,
                     okeySlots,
-                    okeysNeeded: okeySlots.length,
+                    okeysNeeded,
                     points,
                     tileCount: tiles.length,
-                    isWild
+                    isWild,
+                    kind: meta.kind || (isWild ? 'wild-other' : 'plain'),
+                    extendsReady: Boolean(meta.extendsReady),
+                    highNumScore: Number(meta.highNumScore) || 0
                 });
             };
 
@@ -6590,7 +6641,10 @@ function sortBySeries() {
                                     const sub = run.slice(s, e);
                                     const tiles = sub.map(n => byNum.get(n)[0]);
                                     const pts = sub.reduce((a, b) => a + b, 0);
-                                    addCandidate(tiles, [], pts, false);
+                                    addCandidate(tiles, [], pts, false, {
+                                        kind: 'plain-run',
+                                        highNumScore: Math.max(...sub)
+                                    });
                                 }
                             }
                         }
@@ -6609,19 +6663,25 @@ function sortBySeries() {
                 }
                 const distinct = Array.from(byColor.values());
                 if (distinct.length >= 3) {
-                    addCandidate(distinct, [], num * distinct.length, false);
+                    addCandidate(distinct, [], num * distinct.length, false, {
+                        kind: 'plain-group',
+                        highNumScore: num
+                    });
                     if (distinct.length === 4) {
                         for (let skip = 0; skip < 4; skip++) {
                             const sub3 = distinct.filter((_, idx) => idx !== skip);
-                            addCandidate(sub3, [], num * 3, false);
+                            addCandidate(sub3, [], num * 3, false, {
+                                kind: 'plain-group',
+                                highNumScore: num
+                            });
                         }
                     }
                 }
             }
 
-            // 3. Okey destekli adaylar (uçtan, aralıktan ve çifte okey ile tamamlama)
+            // 3. Baraj odaklı gerçek OKEY kombinasyonları (1 ve 2 okey)
             if (okeys.length >= 1) {
-                // 3a. Grup tamamlama (2+ renk -> 3'lü veya 4'lü)
+                // 3a. Grup tamamlama: 2 renk -> 3'lü, 3 renk -> 4'lü, 1-2 taş + 2 okey
                 for (let num = 1; num <= 13; num++) {
                     const byColor = new Map();
                     for (const t of pool) {
@@ -6630,23 +6690,43 @@ function sortBySeries() {
                         if (c && !byColor.has(c)) byColor.set(c, t);
                     }
                     const distinct = Array.from(byColor.values());
-                    if (distinct.length >= 2) {
-                        for (let i = 0; i < distinct.length; i++) {
-                            for (let j = i + 1; j < distinct.length; j++) {
-                                const pair = [distinct[i], distinct[j]];
-                                addCandidate(pair, [2], num * 2 + okeyVal, true);
-                                if (okeys.length >= 2 && distinct.length >= 3) {
-                                    const third = distinct.find((_, k) => k !== i && k !== j);
-                                    if (third) {
-                                        addCandidate([pair[0], pair[1], third], [3, 4], num * 3 + okeyVal * 2, true);
-                                    }
-                                }
+                    const highBias = num >= 11 ? num * 2 : num;
+
+                    for (let i = 0; i < distinct.length; i++) {
+                        const tA = distinct[i];
+                        if (okeys.length >= 2) {
+                            // 1 taş + 2 okey -> 3'lü grup (yüksek sayılarda baraj için)
+                            addCandidate([tA], [1, 2], num * 3, true, {
+                                kind: 'wild-group-2ok',
+                                highNumScore: highBias
+                            });
+                        }
+                        for (let j = i + 1; j < distinct.length; j++) {
+                            const tB = distinct[j];
+                            // 2 renk + 1 okey -> 3'lü grup (öncelikli baraj hamlesi)
+                            addCandidate([tA, tB], [2], num * 3, true, {
+                                kind: 'wild-group-3',
+                                highNumScore: highBias + 8
+                            });
+                            if (okeys.length >= 2) {
+                                // 2 renk + 2 okey -> 4'lü grup
+                                addCandidate([tA, tB], [2, 3], num * 4, true, {
+                                    kind: 'wild-group-4',
+                                    highNumScore: highBias + 6
+                                });
                             }
                         }
                     }
+                    if (distinct.length === 3) {
+                        // 3 renk + 1 okey -> 4'lü grup
+                        addCandidate(distinct, [3], num * 4, true, {
+                            kind: 'wild-group-4',
+                            highNumScore: highBias + 10
+                        });
+                    }
                 }
 
-                // 3b. Seri tamamlama (bitişik, 1 taş aralıklı ve 2 okeyli uzatmalar)
+                // 3b. Seri tamamlama: uçlar, ara köprü, çift okey ve son çare hazır seri uzatma
                 for (const color of colorList) {
                     const byNum = new Map();
                     for (const t of pool) {
@@ -6657,64 +6737,96 @@ function sortBySeries() {
                     const nums = Array.from(byNum.keys()).sort((a, b) => a - b);
 
                     for (let i = 0; i < nums.length; i++) {
+                        const n1 = nums[i];
+                        const t1 = byNum.get(n1);
+
+                        // Tek taş + 2 okey (sol/sağ/ara)
+                        if (okeys.length >= 2) {
+                            if (n1 + 2 <= 13) addCandidate([t1], [1, 2], n1 + (n1 + 1) + (n1 + 2), true, { kind: 'wild-run-2ok', highNumScore: n1 + 2 });
+                            if (n1 - 2 >= 1) addCandidate([t1], [0, 1], (n1 - 2) + (n1 - 1) + n1, true, { kind: 'wild-run-2ok', highNumScore: n1 });
+                        }
+
                         for (let j = i + 1; j < nums.length; j++) {
-                            const n1 = nums[i];
                             const n2 = nums[j];
-                            const t1 = byNum.get(n1);
                             const t2 = byNum.get(n2);
 
-                            // Bitişik ikili -> uçtan 3'lü veya 4'lü (ör. 12-13 + Okey, veya 10 + 12-13 + Okey)
+                            // Bitişik ikili -> sağ uç / sol uç / çift uç
                             if (n2 - n1 === 1) {
-                                if (n2 < 13) {
-                                    addCandidate([t1, t2], [2], n1 + n2 + okeyVal, true);
-                                    if (n1 > 1 && byNum.has(n1 - 1)) {
-                                        addCandidate([byNum.get(n1 - 1), t1, t2], [3], (n1 - 1) + n1 + n2 + okeyVal, true);
-                                    }
-                                }
-                                if (n1 > 1) {
-                                    addCandidate([t1, t2], [0], okeyVal + n1 + n2, true);
-                                    if (n2 < 13 && byNum.has(n2 + 1)) {
-                                        addCandidate([t1, t2, byNum.get(n2 + 1)], [3], n1 + n2 + (n2 + 1) + okeyVal, true);
-                                    }
-                                }
+                                if (n2 < 13) addCandidate([t1, t2], [2], n1 + n2 + (n2 + 1), true, { kind: 'wild-run-edge', highNumScore: n2 + 1 });
+                                if (n1 > 1) addCandidate([t1, t2], [0], (n1 - 1) + n1 + n2, true, { kind: 'wild-run-edge', highNumScore: n2 });
+
                                 if (okeys.length >= 2) {
                                     if (n1 > 1 && n2 < 13) {
-                                        addCandidate([t1, t2], [0, 3], okeyVal * 2 + n1 + n2, true);
-                                    } else if (n2 + 2 <= 13) {
-                                        addCandidate([t1, t2], [2, 3], n1 + n2 + okeyVal * 2, true);
-                                    } else if (n1 - 2 >= 1) {
-                                        addCandidate([t1, t2], [0, 1], okeyVal * 2 + n1 + n2, true);
+                                        addCandidate([t1, t2], [0, 3], (n1 - 1) + n1 + n2 + (n2 + 1), true, { kind: 'wild-run-2ok', highNumScore: n2 + 1 });
+                                    }
+                                    if (n2 + 2 <= 13) {
+                                        addCandidate([t1, t2], [2, 3], n1 + n2 + (n2 + 1) + (n2 + 2), true, { kind: 'wild-run-2ok', highNumScore: n2 + 2 });
+                                    }
+                                    if (n1 - 2 >= 1) {
+                                        addCandidate([t1, t2], [0, 1], (n1 - 2) + (n1 - 1) + n1 + n2, true, { kind: 'wild-run-2ok', highNumScore: n2 });
                                     }
                                 }
                             }
 
-                            // 1 taş boşluk -> araya okey (ör. 10 - [Okey] - 12, ve varsa 13 eklenerek 10-11-12-13)
+                            // 1 taş boşluk -> ara köprü (ör. 10-[Okey]-12)
                             if (n2 - n1 === 2) {
                                 const mid = n1 + 1;
-                                const baseTiles = [t1, t2];
-                                const basePts = n1 + mid + n2;
-                                addCandidate(baseTiles, [1], basePts, true);
-                                if (n2 < 13 && byNum.has(n2 + 1)) {
-                                    const t3 = byNum.get(n2 + 1);
-                                    addCandidate([t1, t2, t3], [1], basePts + (n2 + 1), true);
+                                addCandidate([t1, t2], [1], n1 + mid + n2, true, { kind: 'wild-run-bridge', highNumScore: n2 });
+                            }
+                        }
+                    }
+
+                    // Hazır 3+ seriyi uzatma (yalnızca baraj/per eksiğinde son çare)
+                    let run = [];
+                    for (let i = 0; i <= nums.length; i++) {
+                        if (i < nums.length && (run.length === 0 || nums[i] === run[run.length - 1] + 1)) {
+                            run.push(nums[i]);
+                        } else {
+                            if (run.length >= 3) {
+                                const runTiles = run.map(n => byNum.get(n));
+                                const runPts = run.reduce((a, b) => a + b, 0);
+                                const last = run[run.length - 1];
+                                const first = run[0];
+                                if (last < 13) {
+                                    addCandidate(runTiles, [runTiles.length], runPts + (last + 1), true, {
+                                        kind: 'wild-run-extend',
+                                        extendsReady: true,
+                                        highNumScore: last + 1
+                                    });
                                 }
-                                if (n1 > 1 && byNum.has(n1 - 1)) {
-                                    const t0 = byNum.get(n1 - 1);
-                                    addCandidate([t0, t1, t2], [2], (n1 - 1) + basePts, true);
+                                if (first > 1) {
+                                    addCandidate(runTiles, [0], runPts + (first - 1), true, {
+                                        kind: 'wild-run-extend',
+                                        extendsReady: true,
+                                        highNumScore: last
+                                    });
                                 }
                             }
+                            if (i < nums.length) run = [nums[i]];
                         }
                     }
                 }
             }
 
+            const kindPriority = (c) => {
+                switch (c.kind) {
+                    case 'wild-group-3': return 22;
+                    case 'wild-group-4': return 20;
+                    case 'wild-run-bridge': return 18;
+                    case 'wild-run-edge': return 16;
+                    case 'wild-run-2ok': return 10;
+                    case 'wild-group-2ok': return 8;
+                    case 'wild-run-extend': return -35; // hazır peri okeyle uzatmak son çare
+                    default: return 0;
+                }
+            };
+
             const candidates = Array.from(candMap.values()).sort((a, b) => {
-                const effA = a.points - a.okeysNeeded * 6;
-                const effB = b.points - b.okeysNeeded * 6;
+                const effA = a.points + kindPriority(a) + a.highNumScore * 0.6 - a.okeysNeeded * 6;
+                const effB = b.points + kindPriority(b) + b.highNumScore * 0.6 - b.okeysNeeded * 6;
                 return (effB - effA) || (b.tileCount - a.tileCount);
             });
 
-            // Duruma göre (2 ayrı per vs tek uzun seri) en iyi çakışmasız seçimi ara
             let bestObjective = -Infinity;
             let bestSelection = [];
             const startTime = Date.now();
@@ -6722,16 +6834,39 @@ function sortBySeries() {
             function scoreSelection(list, okeysUsed) {
                 let pts = 0;
                 let tilesUsed = 0;
+                let kindBonus = 0;
+                let highNumTotal = 0;
+                let extendPenalty = 0;
+
                 for (const c of list) {
                     pts += c.points;
                     tilesUsed += c.tileCount + c.okeysNeeded;
+                    kindBonus += kindPriority(c);
+                    highNumTotal += c.highNumScore;
+                    if (c.extendsReady && c.isWild) {
+                        extendPenalty += c.okeysNeeded * 45;
+                    }
                 }
+
+                const crossesBarrier = pts >= threshold ? 160 : 0;
+                const crossesSiler = pts >= silerThreshold ? 70 : 0;
+                const barrierProgress = Math.min(pts, threshold) * 0.5;
                 const remainingPenalty = Math.max(0, totalHandVal - pts);
-                const barajBonus = pts >= threshold ? 80 : pts * 0.35;
-                const silerBonus = pts >= silerThreshold ? 40 : 0;
-                const okeyEfficiency = okeysUsed * 4;
-                const meldCountBonus = list.length * 1.5;
-                return pts + barajBonus + silerBonus + tilesUsed * 1.2 + meldCountBonus - remainingPenalty * 0.45 - okeyEfficiency;
+                const multiOkeySpreadBonus = (okeys.length >= 2 && okeysUsed === 2 && list.filter(c => c.isWild).length >= 2) ? 28 : 0;
+
+                return (
+                    pts +
+                    crossesBarrier +
+                    crossesSiler +
+                    barrierProgress +
+                    kindBonus +
+                    highNumTotal * 0.4 +
+                    multiOkeySpreadBonus +
+                    tilesUsed * 1.1 +
+                    list.length * 4 -
+                    remainingPenalty * 0.4 -
+                    extendPenalty
+                );
             }
 
             function searchBest(idx, usedMask, okeysUsed, currentPts, currentList) {
