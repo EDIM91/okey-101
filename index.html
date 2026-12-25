@@ -4,10 +4,16 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Mabed 101</title>
-    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20x%3D%226%22%20y%3D%224%22%20width%3D%2252%22%20height%3D%2256%22%20rx%3D%228%22%20fill%3D%22%23fffdf7%22%20stroke%3D%22%23c8b99a%22%20stroke-width%3D%223%22/%3E%3Crect%20x%3D%226%22%20y%3D%2254%22%20width%3D%2252%22%20height%3D%226%22%20rx%3D%223%22%20fill%3D%22%23d7ccc8%22/%3E%3Ctext%20x%3D%2232%22%20y%3D%2234%22%20text-anchor%3D%22middle%22%20font-family%3D%22Segoe%20UI%2C%20Arial%2C%20sans-serif%22%20font-size%3D%2222%22%20font-weight%3D%22900%22%20fill%3D%22%23d32f2f%22%3E101%3C/text%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2246%22%20r%3D%225%22%20fill%3D%22%23fbc02d%22%20stroke%3D%22%23f57c00%22%20stroke-width%3D%221.5%22/%3E%3C/svg%3E">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20x%3D%226%22%20y%3D%224%22%20width%3D%2252%22%20height%3D%2256%22%20rx%3D%228%22%20fill%3D%22%23fffdf7%22%20stroke%3D%22%23c8b99a%22%20stroke-width%3D%223%22/%3E%3Crect%20x%3D%226%22%20y%3D%2254%22%20width%3D%2252%22%20height%3D%226%22%20rx%3D%223%22%20fill%3D%22%23d7ccc8%22/%3E%3Ctext%20x%3D%2232%22%20y%3D%2234%22%20text-anchor%3D%22middle%22%20font-family%3D%22Segoe%20UI%2C%2
+0Arial%2C%20sans-serif%22%20font-size%3D%2222%22%20font-weight%3D%22900%22%20fill%3D%22%23d32f2f%22%3E101%3C/text%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2246%22%20r%3D%225%22%20fill%3D%22%23fbc02d%22%20stroke%3D%22%23f57c00%22%20stroke-width%3D%221.5%22/%3E%3C/svg%3E">
     <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20x%3D%226%22%20y%3D%224%22%20width%3D%2252%22%20height%3D%2256%22%20rx%3D%228%22%20fill%3D%22%23fffdf7%22%20stroke%3D%22%23c8b99a%22%20stroke-width%3D%223%22/%3E%3Crect%20x%3D%226%22%20y%3D%2254%22%20width%3D%2252%22%20height%3D%226%22%20rx%3D%223%22%20fill%3D%22%23d7ccc8%22/%3E%3Ctext%20x%3D%2232%22%20y%3D%2234%22%20text-anchor%3D%22middle%22%20font-family%3D%22Segoe%20UI%2C%20Arial%2C%20sans-serif%22%20font-size%3D%2222%22%20font-weight%3D%22900%22%20fill%3D%22%23d32f2f%22%3E101%3C/text%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2246%22%20r%3D%225%22%20fill%3D%22%23fbc02d%22%20stroke%3D%22%23f57c00%22%20stroke-width%3D%221.5%22/%3E%3C/svg%3E">
     <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
     <style>
+	/* <style> etiketinin hemen altına ekle */
+:root {
+    --discard-zoom: 1.22; /* Varsayılan %22 büyütülmüş boyut */
+}
+
         *, *::before, *::after {
             box-sizing: border-box;
             user-select: none;
@@ -443,8 +449,8 @@
         .deck-pile:active { cursor: grabbing; transform: scale(0.96); }
 
         .discard-slot {
-            width: 37px;
-            height: 48px;
+            width: calc(37px * var(--discard-zoom));
+   	    height: calc(48px * var(--discard-zoom));
             border: 1.5px dashed rgba(255,255,255,0.55);
             border-radius: 5px;
             display: flex;
@@ -456,15 +462,15 @@
         }
 
         .discard-slot.can-take-side {
-            border-color: #00e676;
-            box-shadow: 0 0 10px rgba(0, 230, 118, 0.75);
-            cursor: pointer;
+    border-color: #00e676;
+    box-shadow: 0 0 10px rgba(0, 230, 118, 0.75);
+    cursor: grab; /* pointer yerine sürükleme imleci */
         }
 
         .discard-slot .tile {
-            max-width: 33px;
-            font-size: 12.5px;
-        }
+    max-width: calc(33px * var(--discard-zoom));
+    font-size: calc(12.5px * var(--discard-zoom));
+}
 
         .discard-slot.drag-over {
             border-color: #ffeb3b;
@@ -887,9 +893,9 @@
         .corner-mini-box {
             position: fixed;
             top: var(--topbar-h, 46px);
-            min-width: 78px;
-            max-width: 118px;
-            height: 48px;
+           min-width: calc(78px * var(--discard-zoom));
+           max-width: calc(124px * var(--discard-zoom));
+           height: calc(48px * var(--discard-zoom));
             background: rgba(0, 0, 0, 0.42);
             border: 1.5px dashed rgba(255, 255, 255, 0.34);
             border-radius: 8px;
@@ -935,13 +941,12 @@
             white-space: nowrap;
         }
         .corner-mini-box .discard-slot {
-            width: 30px;
-            height: 38px;
-            flex-shrink: 0;
-        }
+    width: calc(30px * var(--discard-zoom));
+    height: calc(38px * var(--discard-zoom));
+}
         .corner-mini-box .discard-slot .tile {
-            max-width: 28px;
-            font-size: 11px;
+    max-width: calc(28px * var(--discard-zoom));
+    font-size: calc(11px * var(--discard-zoom));
         }
         .corner-mini-box.active-turn {
             border-color: #00e676;
@@ -1318,15 +1323,16 @@
             flex-shrink: 0;
         }
 
-        .rack-column-wrapper .center-table-hub .discard-slot,
-        .rack-column-wrapper .center-table-hub .deck-pile {
-            width: 32px;
-            height: 40px;
-            font-size: 11.5px;
+       /* Alt orta bardaki Sol / Sağ atılan taş yuvaları */
+.rack-column-wrapper .center-table-hub .discard-slot,
+.rack-column-wrapper .center-table-hub .deck-pile {
+    width: calc(32px * var(--discard-zoom));
+    height: calc(40px * var(--discard-zoom));
+    font-size: calc(11.5px * var(--discard-zoom));
         }
         .rack-column-wrapper .center-table-hub .discard-slot .tile {
-            max-width: 30px;
-            font-size: 11.5px;
+    max-width: calc(30px * var(--discard-zoom));
+    font-size: calc(11.5px * var(--discard-zoom));
         }
 
         .rack-column-wrapper .center-table-hub .area-label {
@@ -1355,13 +1361,13 @@
             order: 3;
         }
 
-        @media screen and (orientation: portrait) {
+       @media screen and (orientation: portrait) {
             .top-bar { padding: 3px 6px; gap: 3px; justify-content: center; text-align: center; }
             .status-badges { font-size: 10px; gap: 3px; }
             .score-badge { padding: 2px 5px; font-size: 9.5px; }
             .btn-group .btn { padding: 3.5px 6px; font-size: 10px; }
-            .corner-mini-box { min-width: 74px; max-width: 110px; height: 44px; padding: 2px 5px; }
-            .corner-mini-box .discard-slot { width: 28px; height: 36px; }
+            .corner-mini-box { min-width: calc(74px * var(--discard-zoom)); max-width: calc(135px * var(--discard-zoom)); height: calc(44px * var(--discard-zoom)); padding: 2px 5px; }
+            .corner-mini-box .discard-slot { width: calc(28px * var(--discard-zoom)); height: calc(36px * var(--discard-zoom)); }
             .table-wrapper { padding: 48px 6px 3px 6px; }
             .melds-columns-grid {
                 grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1407,7 +1413,7 @@
             .hub-center-group { gap: 4px; min-width: 0; }
             .hub-side-slot-box { padding: 2px 3px; gap: 2px; min-width: 0; }
             .rack-column-wrapper .center-table-hub .discard-slot,
-            .rack-column-wrapper .center-table-hub .deck-pile { width: 26px; height: 34px; font-size: 10px; }
+            .rack-column-wrapper .center-table-hub .deck-pile { width: calc(26px * var(--discard-zoom)); height: calc(34px * var(--discard-zoom)); font-size: calc(10px * var(--discard-zoom)); }
             .meld-player-col:empty { display: none; }
             .rack-column-wrapper .center-table-hub .area-label { font-size: 8.5px; }
             .rack-container { padding: 3px 2px; }
@@ -1422,18 +1428,47 @@
             .status-badges { flex-wrap: nowrap; flex-shrink: 0; font-size: 9.5px; gap: 3px; }
             .btn-group { flex-wrap: nowrap; flex-shrink: 0; gap: 3px; }
             .btn-group .btn, .score-badge { padding: 2px 5px; font-size: 9.5px; white-space: nowrap; flex-shrink: 0; }
-            .corner-mini-box { height: 40px; padding: 2px 5px; }
-            .corner-mini-box .discard-slot { width: 26px; height: 33px; }
+            .corner-mini-box { height: calc(40px * var(--discard-zoom)); padding: 2px 5px; }
+            .corner-mini-box .discard-slot { width: calc(26px * var(--discard-zoom)); height: calc(33px * var(--discard-zoom)); }
             .table-wrapper { padding: 43px 6px 2px 6px; }
             .rack-column-wrapper .center-table-hub { padding: 2px 6px !important; gap: 6px; }
             .rack-column-wrapper .center-table-hub .discard-slot,
-            .rack-column-wrapper .center-table-hub .deck-pile { width: 28px; height: 34px; font-size: 10.5px; }
+            .rack-column-wrapper .center-table-hub .deck-pile { width: calc(28px * var(--discard-zoom)); height: calc(34px * var(--discard-zoom)); font-size: calc(10.5px * var(--discard-zoom)); }
             .rack-mini-score { font-size: 9.5px; padding: 1px 8px; }
             .rack-container { padding: 2px 3px; }
             .rack-row { padding: 2px; margin-bottom: 2px; }
             .slot { height: clamp(29px, 8.4dvh, 39px); }
             .tile { font-size: clamp(11px, 2.4vw, 14px); }
             .rack-bottom-actions .btn { padding: 3px 11px; font-size: 10.5px; }
+        }
+
+        @media (max-width: 768px) and (orientation: portrait) {
+            #melds-board.meld-magnifier-active .meld-group:not(.pair-meld) {
+                transition: transform 120ms ease, z-index 120ms ease;
+                transform-origin: center center;
+            }
+
+            /* Sürükleme sırasında tüm seri perleri hafif okunaklı moda al */
+            #melds-board.meld-magnifier-active .meld-group:not(.pair-meld) {
+                transform: scale(1.12);
+                position: relative;
+                z-index: 20;
+            }
+
+           /* Taşın yaklaşıldığı / üzerine gelinen seri per: gerçek büyüteç odağı */
+            #melds-board.meld-magnifier-active .meld-group.meld-lens-focus:not(.pair-meld) {
+                transform: scale(1.32);
+                transform-origin: left center;
+                z-index: 95;
+                box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55);
+                border-radius: 6px;
+                background: rgba(15, 23, 42, 0.92);
+                padding: 3px;
+            }
+
+            #melds-board.meld-magnifier-active .meld-group.meld-lens-focus .meld-tile {
+                box-shadow: 0 0 0 1px rgba(255, 235, 59, 0.45);
+            }
         }
     </style>
 </head>
@@ -1617,7 +1652,7 @@
             <button class="btn" onclick="toggleRulesModal(true)">📖 Kurallar</button>
             <button class="btn" id="mic-btn" onclick="toggleVoiceChat()">🎤 Ses: Kapalı</button>
             <button class="btn btn-lobby" onclick="toggleLobbyModal(true)">Oda</button>
-            <button class="btn btn-fs" id="fs-btn" onclick="toggleFullScreen()" title="Tam Ekran">⛶</button>
+            <button class="btn btn-fs" id="discard-zoom-btn" onclick="cycleDiscardZoom()" title="Atılan Taş Büyüteci">🔍 1.22x</button>
         </div>
     </div>
 
@@ -1637,10 +1672,10 @@
     <div class="bottom-play-zone">
         <div class="rack-column-wrapper">
             <div class="center-table-hub" id="center-table-hub">
-                <div class="hub-side-slot-box" id="left-discard-zone" onpointerup="if (dragState.active && dragState.fromDeck) { resetDragState(); drawFromLeftDiscard(); }" onclick="drawFromLeftDiscard()" title="Sol yanındaki oyuncunun attığı taşı çek">
-                    <div id="left-discard-slot" class="discard-slot"></div>
-                    <span class="area-label" id="left-discard-label">Sol Taş<br>(Çek)</span>
-                </div>
+                <div class="hub-side-slot-box" id="left-discard-zone" style="touch-action:none;" title="Sol yanındaki oyuncunun attığı taşı tıkla veya ıstakaya sürükle">
+    <div id="left-discard-slot" class="discard-slot"></div>
+    <span class="area-label" id="left-discard-label">Sol Taş<br>(Çek)</span>
+</div>
 
                 <div class="hub-center-group">
                     <div class="center-turn-pill" id="center-turn-pill">Sıra Sende</div>
@@ -3315,38 +3350,59 @@ function openScoreboard(winnerTitle = '') {
         function fitPcMeldTiles() {
             const board = document.getElementById('melds-board');
             if (!board) return;
+            const cols = board.querySelectorAll('.meld-player-col');
+            if (!cols.length) return;
+
             const isPc = window.innerWidth >= 960 && window.innerHeight >= 600;
-            if (!isPc) {
-                board.style.removeProperty('--pc-meld-w');
-                board.style.removeProperty('--pc-meld-h');
-                board.style.removeProperty('--pc-meld-fs');
-                board.style.removeProperty('--pc-meld-dot');
-                board.style.removeProperty('--pc-meld-fake-fs');
-                return;
-            }
-            const steps = [
-                { w: 32, h: 45, fs: 15, dot: 5, fake: 8.5 },
-                { w: 28, h: 39, fs: 13.5, dot: 4.5, fake: 7.5 },
-                { w: 25, h: 35, fs: 12, dot: 4, fake: 7 },
-                { w: 22, h: 31, fs: 11, dot: 3.5, fake: 6.5 },
-                { w: 19, h: 27, fs: 9.5, dot: 3, fake: 5.5 }
-            ];
-            for (const s of steps) {
-                board.style.setProperty('--pc-meld-w', s.w + 'px');
-                board.style.setProperty('--pc-meld-h', s.h + 'px');
-                board.style.setProperty('--pc-meld-fs', s.fs + 'px');
-                board.style.setProperty('--pc-meld-dot', s.dot + 'px');
-                board.style.setProperty('--pc-meld-fake-fs', s.fake + 'px');
-                const cols = board.querySelectorAll('.meld-player-col');
-                let overflows = false;
-                for (const col of cols) {
-                    if (col.scrollHeight > col.clientHeight + 1 || col.scrollWidth > col.clientWidth + 1) {
-                        overflows = true;
+            const steps = isPc
+                ? [
+                    { w: 34, h: 48, fs: 16, dot: 5.2, fake: 9 },
+                    { w: 30, h: 42, fs: 14, dot: 4.5, fake: 8 },
+                    { w: 26, h: 36, fs: 12.5, dot: 4, fake: 7 },
+                    { w: 22, h: 31, fs: 11, dot: 3.5, fake: 6.5 },
+                    { w: 18, h: 25, fs: 9, dot: 3, fake: 5.5 }
+                ]
+                : [
+                    { w: 26, h: 36, fs: 12, dot: 3.8, fake: 6.5 },
+                    { w: 22, h: 31, fs: 10.5, dot: 3.4, fake: 6 },
+                    { w: 18, h: 25, fs: 9, dot: 3, fake: 5.2 },
+                    { w: 15, h: 21, fs: 8, dot: 2.5, fake: 4.8 },
+                    { w: 12.5, h: 17.5, fs: 7, dot: 2.2, fake: 4.3 }
+                ];
+
+            cols.forEach(col => {
+                const tiles = col.querySelectorAll('.meld-tile');
+                if (!tiles.length) return;
+
+                let chosen = steps[steps.length - 1];
+                for (const s of steps) {
+                    tiles.forEach(t => {
+                        t.style.width = s.w + 'px';
+                        t.style.height = s.h + 'px';
+                        t.style.fontSize = (t.classList.contains('fake-okey') ? s.fake : s.fs) + 'px';
+                        const dot = t.querySelector('.tile-dot');
+                        if (dot) {
+                            dot.style.width = s.dot + 'px';
+                            dot.style.height = s.dot + 'px';
+                        }
+                    });
+                    chosen = s;
+                    if (col.scrollHeight <= col.clientHeight + 1 && col.scrollWidth <= col.clientWidth + 1) {
                         break;
                     }
                 }
-                if (!overflows) break;
-            }
+
+                tiles.forEach(t => {
+                    t.style.width = chosen.w + 'px';
+                    t.style.height = chosen.h + 'px';
+                    t.style.fontSize = (t.classList.contains('fake-okey') ? chosen.fake : chosen.fs) + 'px';
+                    const dot = t.querySelector('.tile-dot');
+                    if (dot) {
+                        dot.style.width = chosen.dot + 'px';
+                        dot.style.height = chosen.dot + 'px';
+                    }
+                });
+            });
         }
         window.addEventListener('resize', () => {
             updateResponsiveLayoutMetrics();
@@ -3576,7 +3632,7 @@ function openScoreboard(winnerTitle = '') {
             }
         }
 
-        function renderSideDiscards() {
+       function renderSideDiscards() {
             const leftSlot = document.getElementById('left-discard-slot');
             const leftZone = document.getElementById('left-discard-zone');
             const rightSlot = document.getElementById('discard-slot');
@@ -3626,15 +3682,41 @@ function openScoreboard(winnerTitle = '') {
                 document.getElementById('left-discard-label').innerHTML = `${pL?.name || 'Sol'}<br><span style="color:#ffeb3b;font-size:8.5px;">${pL?.tileCount ?? 0}t • ${pL?.totalScore ?? 0}p</span>`;
                 if (leftPile.length > 0) {
                     const topLeft = leftPile[leftPile.length - 1];
-                    leftSlot.appendChild(createTileElement(topLeft, -1));
+                    const leftTileEl = createTileElement(topLeft, -1);
+                    leftSlot.appendChild(leftTileEl);
                     if (isMyTurn() && !hasDrawnThisTurn) {
                         leftSlot.classList.add('can-take-side');
                         if (leftZone) leftZone.classList.add('can-take-left');
+                        leftTileEl.addEventListener('pointerdown', (e) => {
+                            if (e.button && e.button !== 0) return;
+                            e.preventDefault();
+                            e.stopPropagation();
+                            hideFlipMenu();
+                            dragState.active = true;
+                            dragState.fromDeck = false;
+                            dragState.fromLeftDiscard = true;
+                            dragState.sourceIndex = null;
+                            dragState.startX = e.clientX;
+                            dragState.startY = e.clientY;
+                            dragState.moved = false;
+                            dragState.targetSlotIndex = null;
+                            dragState.overDiscard = false;
+                            dragState.targetMeldId = null;
+                            dragState.overMeldsBoard = false;
+                            dragState.blockIds = null;
+                            const ghost = document.getElementById('drag-ghost');
+                            ghost.className = leftTileEl.className;
+                            ghost.classList.remove('newly-drawn');
+                            ghost.innerHTML = leftTileEl.innerHTML;
+                            ghost.style.width = '38px';
+                            ghost.style.height = '50px';
+                            ghost.style.left = e.clientX + 'px';
+                            ghost.style.top = e.clientY + 'px';
+                        });
                     }
                 }
             }
         }
-
         function isMyTurn() {
             return netMode === 'solo' || currentTurnSeat === mySeatIndex;
         }
@@ -4110,9 +4192,57 @@ function drawFromLeftDiscard() {
         }
     }
 
+        function isPortraitMagnifierMode() {
+            return window.matchMedia('(max-width: 768px) and (orientation: portrait)').matches;
+        }
+
+        function clearMeldMagnifier() {
+            const board = document.getElementById('melds-board');
+            if (board) board.classList.remove('meld-magnifier-active');
+            document.querySelectorAll('#melds-board .meld-group.meld-lens-focus')
+                .forEach(el => el.classList.remove('meld-lens-focus'));
+        }
+
+        function updateMeldMagnifier(clientX, clientY, activeMeldEl) {
+            const board = document.getElementById('melds-board');
+            if (!board) return;
+
+            if (!isPortraitMagnifierMode()) {
+                clearMeldMagnifier();
+                return;
+            }
+
+            board.classList.add('meld-magnifier-active');
+
+            let focusEl = (activeMeldEl && !activeMeldEl.classList.contains('pair-meld'))
+                ? activeMeldEl
+                : null;
+
+            // Tam üzerine gelinmediyse parmağa en yakın seri peri bul (dokunmatik rahatlığı)
+            if (!focusEl) {
+                let bestDist = 72; // px tolerans
+                board.querySelectorAll('.meld-group:not(.pair-meld)').forEach(grp => {
+                    const r = grp.getBoundingClientRect();
+                    const cx = Math.max(r.left, Math.min(clientX, r.right));
+                    const cy = Math.max(r.top, Math.min(clientY, r.bottom));
+                    const dist = Math.hypot(clientX - cx, clientY - cy);
+                    if (dist < bestDist) {
+                        bestDist = dist;
+                        focusEl = grp;
+                    }
+                });
+            }
+
+            board.querySelectorAll('.meld-group.meld-lens-focus').forEach(el => {
+                if (el !== focusEl) el.classList.remove('meld-lens-focus');
+            });
+            if (focusEl) focusEl.classList.add('meld-lens-focus');
+        }
+
         function resetDragState() {
             dragState.active = false;
             dragState.fromDeck = false;
+	    dragState.fromLeftDiscard = false;
             dragState.sourceIndex = null;
             dragState.moved = false;
             dragState.targetSlotIndex = null;
@@ -4137,10 +4267,25 @@ function drawFromLeftDiscard() {
             if (leftSlotEl) leftSlotEl.classList.remove('drag-over');
             const boardEl = document.getElementById('melds-board');
             if (boardEl) boardEl.classList.remove('can-drop-meld');
+            clearMeldMagnifier();
         }
 
         window.addEventListener('pointercancel', resetDragState);
         window.addEventListener('blur', resetDragState);
+
+        const DISCARD_ZOOM_LEVELS = [1.0, 1.22, 1.4, 1.6];
+        let discardZoomIdx = 1;
+
+        function cycleDiscardZoom() {
+            discardZoomIdx = (discardZoomIdx + 1) % DISCARD_ZOOM_LEVELS.length;
+            const scale = DISCARD_ZOOM_LEVELS[discardZoomIdx];
+            document.documentElement.style.setProperty('--discard-zoom', scale);
+            const btn = document.getElementById('discard-zoom-btn');
+            if (btn) btn.innerText = `🔍 ${scale}x`;
+            if (typeof updateResponsiveLayoutMetrics === 'function') updateResponsiveLayoutMetrics();
+            if (typeof fitPcMeldTiles === 'function') fitPcMeldTiles();
+            showToast(`Atılan taş kutuları boyutu: ${scale}x`, 2000);
+        }
 
         function toggleFullScreen() {
             const docEl = document.documentElement;
@@ -4774,13 +4919,20 @@ function renderMeldsBoard() {
                     boardBelow.classList.add('can-drop-meld');
                     dragState.overMeldsBoard = true;
                 }
+
+                if (!dragState.fromDeck && !dragState.blockIds && (boardBelow || meldBelow)) {
+                    updateMeldMagnifier(e.clientX, e.clientY, meldBelow);
+                } else {
+                    clearMeldMagnifier();
+                }
             }
         });
 
-        window.addEventListener('pointerup', (e) => {
+       window.addEventListener('pointerup', (e) => {
             if (!dragState.active) return;
 
             const wasFromDeck = dragState.fromDeck;
+            const wasFromLeftDiscard = dragState.fromLeftDiscard;
             const wasMoved = dragState.moved;
             const srcIdx = dragState.sourceIndex;
             const targetSlot = dragState.targetSlotIndex;
@@ -4791,6 +4943,22 @@ function renderMeldsBoard() {
             const grabOffset = dragState.grabOffset || 0;
 
             resetDragState();
+
+            if (wasFromLeftDiscard) {
+                if (wasMoved && (targetSlot !== null || overMeldsBoard || overDiscard === 'right')) {
+                    drawFromLeftDiscard();
+                    if (targetSlot !== null && netMode === 'solo') {
+                        const lastIdx = rack.map((t, i) => t ? i : -1).filter(i => i >= 0).pop();
+                        if (typeof lastIdx === 'number' && lastIdx !== targetSlot) {
+                            moveTileWithSmartShift(lastIdx, targetSlot);
+                            renderRack();
+                        }
+                    }
+                } else if (!wasMoved) {
+                    drawFromLeftDiscard();
+                }
+                return;
+            }
 
             if (wasFromDeck) {
                 if (wasMoved && overDiscard === 'left') {
