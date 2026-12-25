@@ -4621,11 +4621,13 @@ const OKEY101_RULES = Object.freeze({
                 el.innerHTML = `<span>★</span><div class="tile-dot"></div>`;
             } else {
                 el.classList.add(`color-${tile.color}`);
-                if (isActualOkey(tile)) {
+                const isOkey = isActualOkey(tile);
+                if (isOkey) {
                     el.classList.add('is-okey');
                     if (tile.isFaceDown) el.classList.add('facedown');
                 }
-                el.innerHTML = `<span>${tile.number}</span><div class="tile-dot"></div>`;
+                const marker = isOkey ? `<span class="okey-star">★</span>` : `<div class="tile-dot"></div>`;
+                el.innerHTML = `<span>${tile.number}</span>${marker}`;
             }
 
             if (slotIndex >= 0) {
@@ -4634,7 +4636,7 @@ const OKEY101_RULES = Object.freeze({
             return el;
         }
 
-        function createMeldTileElement(tile) {
+       function createMeldTileElement(tile) {
             const el = document.createElement('div');
             el.className = 'meld-tile';
             if (tile.isFakeOkey) {
@@ -4642,8 +4644,10 @@ const OKEY101_RULES = Object.freeze({
                 el.innerHTML = `<span>★</span><div class="tile-dot"></div>`;
             } else {
                 el.classList.add(`color-${tile.color}`);
-                if (isActualOkey(tile)) el.classList.add('is-okey');
-                el.innerHTML = `<span>${tile.number}</span><div class="tile-dot"></div>`;
+                const isOkey = isActualOkey(tile);
+                if (isOkey) el.classList.add('is-okey');
+                const marker = isOkey ? `<span class="okey-star">★</span>` : `<div class="tile-dot"></div>`;
+                el.innerHTML = `<span>${tile.number}</span>${marker}`;
             }
             return el;
         }
@@ -6404,10 +6408,10 @@ function discardTileByIndex(index, discardSide = 'right') {
 
     const discarded = rack[index];
 
-    let failedSideOpen = false;
-    if (tookFromLeftTile && !hasPlayerOpened) {
+   let failedSideOpen = false;
+    if (tookFromLeftTile) {
         if (discarded.id !== tookFromLeftTile.id) {
-            showToast("El açamadığın için yandan aldığın taşı sol tarafa geri bırakmalısın!");
+            showToast("Yandan aldığın taşı sol tarafa geri bırakmalısın!");
             return;
         }
         if (discardSide !== 'left') {
@@ -7840,7 +7844,7 @@ function sortBySeries() {
     return null;
   };
 
-  panel.addEventListener("click", (e) => {
+panel.addEventListener("click", (e) => {
     const act = e.target && e.target.getAttribute("data-lab");
     if (!act) return;
     const lab = window.__mabedLab;
@@ -7861,5 +7865,252 @@ function sortBySeries() {
 </script>
 <!-- MABED_V15_LAB_LINK_END -->
 <script src="./mabed_v15_bots.js"></script>
+<script>
+(() => {
+  const isOkeyTile = (t) => {
+    if (!t || t.isFakeOkey || typeof okeyTile === "undefined" || !okeyTile) return false;
+    return t.color === okeyTile.color && Number(t.number) === Number(okeyTile.number);
+  };
+
+  const tileScore = (t) => {
+    if (!t) return 0;
+    if (isOkeyTile(t)) return Number(okeyTile?.number) || 0;
+    return Number(t.number) || 0;
+  };
+
+  const findPureMelds = (tiles) => {
+    const used = new Set();
+    const melds = [];
+
+    const byColor = new Map();
+    for (const t of tiles) {
+      if (!t || t.isFakeOkey || isOkeyTile(t) || !t.color) continue;
+      if (!byColor.has(t.color)) byColor.set(t.color, []);
+      byColor.get(t.color).push(t);
+    }
+
+    for (const [, list] of byColor.entries()) {
+      const sorted = list.slice().sort((a, b) => (Number(a.number) || 0) - (Number(b.number) || 0));
+      let run = [];
+      const flush = () => {
+        if (run.length >= 3) {
+          melds.push({ type: "series", tiles: run.slice() });
+          run.forEach(x => used.add(x));
+        }
+        run = [];
+      };
+      for (const t of sorted) {
+        const n = Number(t.number) || 0;
+        if (n < 1 || n > 13) continue;
+        if (run.length === 0) { run.push(t); continue; }
+        const prevN = Number(run[run.length - 1].number) || 0;
+        if (n === prevN) continue;
+        if (n === prevN + 1) run.push(t);
+        else { flush(); run.push(t); }
+      }
+      flush();
+    }
+
+    const byNum = new Map();
+    for (const t of tiles) {
+      if (!t || t.isFakeOkey || isOkeyTile(t) || used.has(t)) continue;
+      const n = Number(t.number) || 0;
+      if (!byNum.has(n)) byNum.set(n, []);
+      byNum.get(n).push(t);
+    }
+
+    for (const [, list] of byNum.entries()) {
+      const uniq = [];
+      const cols = new Set();
+      for (const t of list) {
+        if (!cols.has(t.color)) { cols.add(t.color); uniq.push(t); }
+      }
+      if (uniq.length >= 3) {
+        melds.push({ type: "group", tiles: uniq });
+        uniq.forEach(x => used.add(x));
+      }
+    }
+
+    return { melds, used };
+  };
+
+  const attachOkeysSmartly = (hand, realOkeys, pureMelds, pureUsed, threshold) => {
+    const melds = pureMelds.map(m => ({ ...m, tiles: m.tiles.slice() }));
+    const used = new Set(pureUsed);
+    const freeOkeys = realOkeys.slice();
+
+    const sumPts = (list) => list.reduce((acc, m) =>
+      acc + m.tiles.reduce((s, t) => s + (isOkeyTile(t) ? (Number(okeyTile?.number) || 0) : (Number(t.number) || 0)), 0), 0);
+
+    let pts = sumPts(melds);
+    if (pts >= threshold || freeOkeys.length === 0) {
+      return { ok: pts >= threshold, melds, used, pts };
+    }
+
+    const candidates = [];
+    const leftovers = hand.filter(t => !t.isFakeOkey && !isOkeyTile(t) && !used.has(t));
+    const byColor = new Map();
+    for (const t of leftovers) {
+      if (!byColor.has(t.color)) byColor.set(t.color, []);
+      byColor.get(t.color).push(t);
+    }
+
+    for (const [, list] of byColor.entries()) {
+      const sorted = list.slice().sort((a, b) => (Number(a.number) || 0) - (Number(b.number) || 0));
+      for (let i = 0; i < sorted.length; i++) {
+        for (let j = i + 1; j < sorted.length; j++) {
+          const a = sorted[i], b = sorted[j];
+          const na = Number(a.number) || 0, nb = Number(b.number) || 0;
+          const gap = nb - na - 1;
+          if (gap === 1 && na >= 4) {
+            candidates.push({ score: na + nb, tiles: [a, b], type: "series" });
+          }
+        }
+      }
+    }
+
+    candidates.sort((x, y) => y.score - x.score);
+    for (const c of candidates) {
+      if (freeOkeys.length === 0) break;
+      if (c.tiles.some(t => used.has(t))) continue;
+      const okey = freeOkeys.shift();
+      const group = [...c.tiles, okey].sort((a, b) => (Number(a.number) || 0) - (Number(b.number) || 0));
+      melds.push({ type: c.type, tiles: group });
+      c.tiles.forEach(t => used.add(t));
+      pts = sumPts(melds);
+      if (pts >= threshold) break;
+    }
+
+    return { ok: pts >= threshold, melds, used, pts };
+  };
+
+  const tryOpenBotHand = (bot, seat) => {
+    if (!bot || bot.opened) return false;
+    const hand = Array.isArray(bot.hand) ? bot.hand.filter(Boolean) : [];
+    if (hand.length < 11) return false;
+
+    const realOkeys = hand.filter(isOkeyTile);
+    const threshold = (typeof currentMinSeriesThreshold === "number" && currentMinSeriesThreshold > 0)
+      ? currentMinSeriesThreshold
+      : 101;
+
+    const { melds: pureMelds, used: pureUsed } = findPureMelds(hand);
+    const plan = attachOkeysSmartly(hand, realOkeys, pureMelds, pureUsed, threshold);
+    if (!plan.ok || plan.melds.length === 0) return false;
+
+    const usedOkeys = new Set();
+    for (const m of plan.melds) {
+      for (const t of m.tiles) {
+        if (isOkeyTile(t)) usedOkeys.add(t);
+      }
+    }
+
+    bot.hand = hand.filter(t => !plan.used.has(t) && !usedOkeys.has(t));
+    bot.opened = true;
+    bot.openedByPairs = false;
+    bot.tileCount = Math.max(1, bot.hand.length);
+
+    if (typeof tableMelds !== "undefined" && Array.isArray(tableMelds)) {
+      for (const m of plan.melds) {
+        tableMelds.push({
+          ownerSeat: seat,
+          ownerName: bot.name || ("Bot " + (seat + 1)),
+          type: m.type,
+          tiles: m.tiles
+        });
+      }
+    }
+
+    if (typeof currentMinSeriesThreshold !== "undefined") {
+      const step = (typeof OKEY101_RULES !== "undefined" && typeof OKEY101_RULES.dynamicSeriesStep === "number")
+        ? OKEY101_RULES.dynamicSeriesStep
+        : 1;
+      currentMinSeriesThreshold = Math.max(Number(currentMinSeriesThreshold) || 101, plan.pts + step);
+    }
+
+    if (typeof renderMeldsBoard === "function") try { renderMeldsBoard(); } catch (_) {}
+    if (typeof updateThresholdBadge === "function") try { updateThresholdBadge(); } catch (_) {}
+    if (typeof broadcastGameState === "function" && netMode === "host") {
+      try { broadcastGameState(`${bot.name}, ${plan.pts} puanla el açtı!`); } catch (_) {}
+    }
+    return true;
+  };
+
+  const pickBotDiscard = (bot) => {
+    if (!bot || !Array.isArray(bot.hand)) return null;
+    bot.hand = bot.hand.filter(Boolean);
+    if (bot.hand.length <= 1) return null;
+
+    const scored = bot.hand.map((t, idx) => {
+      let cost = tileScore(t);
+      if (isOkeyTile(t)) cost += 10000;
+      if (t.isFakeOkey) cost += 5000;
+      const sameColorNear = bot.hand.filter(o =>
+        o !== t && !o.isFakeOkey && !isOkeyTile(o) && o.color === t.color && Math.abs((Number(o.number) || 0) - (Number(t.number) || 0)) <= 2
+      ).length;
+      const sameNum = bot.hand.filter(o =>
+        o !== t && !o.isFakeOkey && !isOkeyTile(o) && Number(o.number) === Number(t.number)
+      ).length;
+      cost += sameColorNear * 25 + sameNum * 30;
+      return { t, idx, cost };
+    });
+
+    scored.sort((a, b) => a.cost - b.cost);
+    return bot.hand.splice(scored[0].idx, 1)[0];
+  };
+
+window.hostExecuteBotTurn = (seat, alreadyDrawn, phase = "all") => {
+    if (typeof players === "undefined" || !Array.isArray(players)) return;
+    const bot = players.find(p => p && p.seatIndex === seat);
+    if (!bot || !bot.isBot) return;
+
+    bot.hand = Array.isArray(bot.hand) ? bot.hand.filter(Boolean) : [];
+
+    // 1. Adım: Sadece taş çek ve masayı güncelle
+    if (!alreadyDrawn || phase === "draw") {
+      let drew = false;
+      if (typeof window.processDrawDeck === "function") {
+        const beforeLen = (typeof deck !== "undefined" && Array.isArray(deck)) ? deck.length : 0;
+        window.processDrawDeck(seat);
+        drew = (typeof deck !== "undefined" && Array.isArray(deck)) && deck.length < beforeLen;
+      }
+      if (!drew && typeof deck !== "undefined" && Array.isArray(deck) && deck.length > 0) {
+        const t = deck.pop();
+        if (t) bot.hand.push(t);
+      }
+      bot.tileCount = bot.hand.length;
+      if (typeof hostTurnHasDrawn !== "undefined") hostTurnHasDrawn = true;
+
+      if (typeof updateDeckCount === "function") try { updateDeckCount(); } catch (_) {}
+      if (typeof renderAllTable === "function") try { renderAllTable(); } catch (_) {}
+      if (typeof broadcastGameState === "function" && netMode === "host") {
+        try { broadcastGameState(); } catch (_) {}
+      }
+      if (phase === "draw") return;
+    }
+    tryOpenBotHand(bot, seat);
+
+    const tile = pickBotDiscard(bot);
+    const rem = bot.hand.filter(Boolean).length;
+    const safeRem = bot.opened ? rem : Math.max(1, rem);
+    bot.tileCount = safeRem;
+
+    if (tile && typeof window.processDiscard === "function") {
+      const prevTurn = currentTurnSeat;
+      window.processDiscard(seat, tile, safeRem, 0, false);
+      if (currentTurnSeat === prevTurn) {
+        currentTurnSeat = (seat + 1) % players.length;
+        if (typeof hostTurnHasDrawn !== "undefined") hostTurnHasDrawn = false;
+      }
+    }
+
+    if (typeof updateDeckCount === "function") try { updateDeckCount(); } catch (_) {}
+    if (typeof renderAllTable === "function") try { renderAllTable(); } catch (_) {}
+    if (typeof broadcastGameState === "function" && netMode === "host") {
+      try { broadcastGameState(); } catch (_) {}
+    }
+  };
+})();
+</script>
 </body>
 </html>
