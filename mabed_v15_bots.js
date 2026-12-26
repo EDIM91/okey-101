@@ -10,7 +10,10 @@
     { key: "3p_1b", label: "3 kişi + 1 bot", seats: 4, bots: 1 }
   ];
 
-  window.__botCfg = window.__botCfg || { mode: "4p_0b", seats: 4, bots: 0 };
+  window.__botCfg = Object.assign(
+    { mode: "4p_0b", seats: 4, bots: 0, autoFillOnDrop: true },
+    window.__botCfg || {}
+  );
 
   let tDraw = null;
   let tDisc = null;
@@ -42,9 +45,50 @@
     return false;
   };
 
+  const rescueDroppedSeats = () => {
+    if (typeof players === "undefined" || !Array.isArray(players) || players.length === 0) return false;
+    if (typeof netMode !== "undefined" && netMode && netMode !== "host") return false;
+
+    const cfg = window.__botCfg || { seats: 4, bots: 0, autoFillOnDrop: true };
+    const targetSeats = (typeof maxSeats === "number" && maxSeats > 0) ? maxSeats : (cfg.seats || 4);
+    const mySeat = (typeof mySeatIndex === "number") ? mySeatIndex : 0;
+    let changed = false;
+
+    players.forEach((p, i) => {
+      if (!p) return;
+      if (typeof p.seatIndex !== "number") p.seatIndex = i;
+      const isDisconnected = Boolean(p.disconnected || p.left || p.isOffline || p.connOpen === false);
+      if (!p.isBot && p.seatIndex !== mySeat && isDisconnected) {
+        p.isBot = true;
+        p.disconnected = false;
+        p.left = false;
+        p.isOffline = false;
+        p.peerId = "bot-" + p.seatIndex;
+        if (!p.name || !String(p.name).startsWith("Bot ")) {
+          p.name = `Bot ${p.seatIndex + 1} (Yedek)`;
+        }
+        changed = true;
+      }
+    });
+
+    if (cfg.autoFillOnDrop !== false) {
+      const humans = players.filter(p => p && !p.isBot);
+      const currentBots = players.filter(p => p && p.isBot).length;
+      const neededTotalBots = Math.max(0, targetSeats - humans.length);
+      if (neededTotalBots > currentBots) {
+        cfg.bots = neededTotalBots;
+        changed = true;
+      }
+    }
+
+    return changed;
+  };
+
   const reconcileLobbyBots = () => {
     if (typeof players === "undefined" || !Array.isArray(players) || players.length === 0) return;
     if (typeof netMode !== "undefined" && netMode && netMode !== "host") return;
+
+    rescueDroppedSeats();
 
     const cfg = window.__botCfg || { seats: 4, bots: 3 };
     const mySeat = (typeof mySeatIndex === "number") ? mySeatIndex : 0;
@@ -92,7 +136,12 @@
 
   const applyMode = (modeKey) => {
     const m = MODES.find(x => x.key === modeKey) || MODES[0];
-    window.__botCfg = { mode: m.key, seats: m.seats, bots: m.bots };
+    window.__botCfg = {
+      mode: m.key,
+      seats: m.seats,
+      bots: m.bots,
+      autoFillOnDrop: window.__botCfg?.autoFillOnDrop !== false
+    };
     if (typeof maxSeats !== "undefined") maxSeats = m.seats;
     reconcileLobbyBots();
     if (typeof updateLobbyUI === "function") try { updateLobbyUI(); } catch (_) {}
@@ -225,7 +274,9 @@
             syncSelect();
             reconcileLobbyBots();
             if (typeof updateLobbyUI === "function") try { updateLobbyUI(); } catch (_) {}
-            if (typeof broadcastLobbyState === "function") try { broadcastLobbyState(); } catch (_) {}
+            if (typeof broadcastLobbyState === "function" && typeof netMode !== "undefined" && netMode === "host") {
+              try { broadcastLobbyState(); } catch (_) {}
+            }
           }, 60);
         });
       } else {
@@ -234,6 +285,23 @@
         });
       }
     }
+
+    [
+      "handlePeerDisconnected",
+      "handleHostPeerLeft",
+      "onPlayerDisconnected",
+      "removeLobbyPlayer",
+      "handleClientLeave",
+      "broadcastLobbyState"
+    ].forEach(fnName => {
+      wrap(fnName, null, () => {
+        const rescued = rescueDroppedSeats();
+        reconcileLobbyBots();
+        if (rescued && typeof broadcastLobbyState === "function" && typeof netMode !== "undefined" && netMode === "host") {
+          try { broadcastLobbyState(); } catch (_) {}
+        }
+      });
+    });
 
     wrap("handleHostReceivedMessage", (conn, msg) => {
       if (msg && (msg.type === "JOIN" || msg.type === "HELLO" || msg.type === "JOIN_ROOM")) {
@@ -276,6 +344,9 @@
   setInterval(() => {
     syncSelect();
     installHooks();
+    rescueDroppedSeats();
     stepBot();
   }, 800);
 })();
+
+
