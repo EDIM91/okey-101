@@ -3580,17 +3580,65 @@ function openScoreboard(winnerTitle = '') {
                 rack[rack.length - 1] = tile;
                 return rack.length - 1;
             },
-            putLeftTile: function() {
+                    putLeftTile: function(customTile) {
                 const leftSeat = this.ensureMultiForLeftTest();
-                const t = this.makeTile("blue", 7, false);
+                let t = customTile;
+                let infoText = "";
+                let isPlayable = Boolean(customTile);
+
+                if (!t) {
+                    const colors = ["red", "blue", "black", "yellow"];
+                    const cands = [];
+                    const melds = Array.isArray(tableMelds) ? tableMelds : [];
+
+                    melds.forEach(meld => {
+                        const tiles = Array.isArray(meld?.tiles) ? meld.tiles : [];
+                        if (!tiles.length || meld?.type === "pair") return;
+
+                        const isTileOkey = (x) => x && (x.isOkey || (okeyTile && x.color === okeyTile.color && Number(x.number) === Number(okeyTile.number)));
+                        tiles.forEach(x => { if (isTileOkey(x) && x.color && x.number) cands.push({ color: x.color, number: Number(x.number) }); });
+
+                        const real = tiles.filter(x => x && !isTileOkey(x) && !x.isFakeOkey && x.color && Number.isFinite(Number(x.number)));
+                        if (!real.length) return;
+                        const nums = real.map(x => Number(x.number));
+                        const minN = Math.min(...nums), maxN = Math.max(...nums);
+                        const usedCols = new Set(real.map(x => String(x.color).toLowerCase()));
+                        if (meld?.type === "group" || (usedCols.size >= 2 && minN === maxN)) {
+                            colors.forEach(c => { if (!usedCols.has(c)) cands.push({ color: c, number: minN }); });
+                        } else {
+                            const baseCol = String(real[0].color).toLowerCase();
+                            if (minN - 1 >= 1) cands.push({ color: baseCol, number: minN - 1 });
+                            if (maxN + 1 <= 13) cands.push({ color: baseCol, number: maxN + 1 });
+                        }
+                    });
+
+                    if (cands.length > 0) {
+                        this._leftPlayableIdx = ((this._leftPlayableIdx ?? -1) + 1) % cands.length;
+                        const picked = cands[this._leftPlayableIdx];
+                        t = this.makeTile(picked.color, picked.number, false);
+                        isPlayable = true;
+                        infoText = "islek tas (" + picked.color + " " + picked.number + ")";
+                    } else {
+                        t = this.makeTile("blue", 7, false);
+                        isPlayable = false;
+                        infoText = "Mavi 7 (masada acik per yok)";
+                    }
+                } else {
+                    infoText = "islek tas (" + t.color + " " + t.number + ")";
+                }
+
+                const isOkey = !!(okeyTile && t.color === okeyTile.color && Number(t.number) === Number(okeyTile.number));
                 players[leftSeat].discardPile.push(t);
-                lastDiscardInfo = { tile: t, fromSeat: leftSeat, wasPlayable: false, wasOkey: false };
+                lastDiscardInfo = { tile: t, fromSeat: leftSeat, wasPlayable: isPlayable, wasOkey: isOkey };
+                window.__lastDiscardedTile = { seatIndex: leftSeat, tile: t, at: Date.now() };
                 hasDrawnThisTurn = false;
                 hostTurnHasDrawn = false;
                 currentTurnSeat = mySeatIndex;
+                if (typeof updateTurnUI === "function") updateTurnUI();
                 renderAllTable();
-                return "Sol yuvaya (" + players[leftSeat].name + ") Mavi 7 kondu. Tikla veya Soldan Al de.";
+                return "Sol yuvaya (" + players[leftSeat].name + ") " + infoText + " kondu.";
             },
+
             takeLeftTile: function() {
                 const leftSeat = this.ensureMultiForLeftTest();
                 const leftPile = players[leftSeat].discardPile || [];
@@ -6380,7 +6428,7 @@ function discardTileByIndex(index, discardSide = 'right') {
 
     const discarded = rack[index];
 
-  let failedSideOpen = false;
+   let failedSideOpen = false;
     if (tookFromLeftTile) {
         const stillInRack = Array.isArray(rack) && rack.some(t => t && t.id === tookFromLeftTile.id);
         if (!stillInRack) {
@@ -7467,7 +7515,7 @@ function sortBySeries() {
 
   <!-- SAHNE KURUCU -->
   <div id="mabedLabSceneGrid" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
-    <button type="button" data-lab="putLeftTile" style="padding:6px;border:0;border-radius:6px;background:#2563eb;color:#fff;cursor:pointer;">Sol Yuvaya Tas</button>
+    <button type="button" data-lab="putLeftTile" style="padding:6px;border:0;border-radius:6px;background:#2563eb;color:#fff;cursor:pointer;">Sol Yuvaya Islek Tas Koy</button>
     <button type="button" data-lab="takeLeftTile" style="padding:6px;border:0;border-radius:6px;background:#0284c7;color:#fff;cursor:pointer;">Soldan Tas Al</button>
 
     <button type="button" data-lab="putPlayableInRack" style="padding:6px;border:0;border-radius:6px;background:#d97706;color:#fff;cursor:pointer;">Islek Tas</button>
@@ -7634,15 +7682,10 @@ function sortBySeries() {
     return candidates;
   };
 
-  const putDynamicPlayableInRack = (lab) => {
+    const getNextPlayableTile = (lab) => {
     const melds = collectTableMeldsForLab(lab);
     const candidates = buildPlayableCandidates(melds);
-
-    if (!candidates.length) {
-      return (typeof lab.putPlayableInRack === "function")
-        ? lab.putPlayableInRack()
-        : "FAIL: Masada islek aday bulunamadi.";
-    }
+    if (!candidates.length) return null;
 
     const sig = melds.map(m => `${m.id || ""}:${(m.tiles || []).length}`).join("|");
     if (playablePoolState.signature !== sig) {
@@ -7656,18 +7699,61 @@ function sortBySeries() {
       next = candidates[0];
     }
     playablePoolState.used.add(next.key);
+    return { next, total: candidates.length };
+  };
 
+  const putDynamicPlayableInRack = (lab) => {
+    const found = getNextPlayableTile(lab);
+    if (!found) {
+      return (typeof lab.putPlayableInRack === "function")
+        ? lab.putPlayableInRack()
+        : "FAIL: Masada islek aday bulunamadi.";
+    }
+
+    const { next, total } = found;
     const tile = makeTile(next.color, next.number, { isOkey: next.isOkey });
     if (typeof lab.putInRack === "function") {
       const slot = lab.putInRack(tile);
       redrawBoard();
-      return `Islek tas (${next.color} ${next.number}, ${next.reason}) slot ${slot}'a kondu [${playablePoolState.used.size}/${candidates.length}].`;
+      return `Islek tas (${next.color} ${next.number}, ${next.reason}) slot ${slot}'a kondu [${playablePoolState.used.size}/${total}].`;
     }
     if (typeof lab.putPlayableInRack === "function") {
       return lab.putPlayableInRack(tile);
     }
     return "FAIL: putInRack bulunamadi.";
   };
+
+  const putDynamicPlayableInLeftSlot = (lab) => {
+    const found = getNextPlayableTile(lab);
+    if (!found) {
+      return (typeof lab.putLeftTile === "function")
+        ? lab.putLeftTile()
+        : "FAIL: Masada islek aday bulunamadi.";
+    }
+
+    const { next, total } = found;
+    const tile = makeTile(next.color, next.number, { isOkey: next.isOkey });
+    const players = syncSeatLabels(lab) || window.players || [];
+    const leftSeatIndex = 3;
+    const leftPlayerName = players[leftSeatIndex]?.name || "Sol Oyuncu";
+
+    if (typeof lab.putLeftTile === "function" && lab.putLeftTile.length > 0) {
+      lab.putLeftTile(tile);
+    } else if (players[leftSeatIndex]) {
+      if (Array.isArray(players[leftSeatIndex].discarded)) {
+        players[leftSeatIndex].discarded.push(tile);
+      } else if (Array.isArray(players[leftSeatIndex].discards)) {
+        players[leftSeatIndex].discards.push(tile);
+      } else {
+        players[leftSeatIndex].lastDiscard = tile;
+      }
+      if (window.leftDiscardTile !== undefined) window.leftDiscardTile = tile;
+    }
+
+    redrawBoard();
+    return `Sol yuvaya (${leftPlayerName}) islek tas (${next.color} ${next.number}, ${next.reason}) kondu [${playablePoolState.used.size}/${total}]. Tikla veya Soldan Al de.`;
+  };
+
 
   const readEngineSnapshot = (lab) => {
     const players = (lab && typeof lab.getPlayers === "function") ? lab.getPlayers() : (window.players || []);
@@ -7795,7 +7881,7 @@ function sortBySeries() {
   };
 
   const runAction = (act, lab) => {
-    if (act === "putLeftTile") return lab.putLeftTile();
+    if (act === "putLeftTile") return putDynamicPlayableInLeftSlot(lab);
     if (act === "takeLeftTile") return lab.takeLeftTile();
     if (act === "putPlayableInRack") return putDynamicPlayableInRack(lab);
     if (act === "putOkeyInRack") return lab.putOkeyInRack();
