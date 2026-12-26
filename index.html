@@ -1546,6 +1546,18 @@
                 box-shadow: 0 0 0 1px rgba(255, 235, 59, 0.45);
             }
         }
+
+        .discard-slot.turn-glow,
+        .hub-side-slot-box.turn-glow,
+        .corner-slot.turn-glow {
+            border-color: #ffeb3b !important;
+            box-shadow: 0 0 0 2px rgba(255, 235, 59, 0.55), 0 0 18px 4px rgba(0, 230, 118, 0.9) !important;
+            animation: discardTurnBeacon 1.15s ease-in-out infinite;
+        }
+        @keyframes discardTurnBeacon {
+            0%, 100% { filter: brightness(1); transform: scale(1); }
+            50% { filter: brightness(1.28); transform: scale(1.05); }
+        }
     </style>
 </head>
 <body>
@@ -1678,7 +1690,7 @@
 
     <div class="top-bar">
         <div class="status-badges">
-            <span id="turn-badge" class="score-badge">Sıra: -</span>
+            <div id="turn-badge" class="turn-badge-box" data-turn-sync="1">Sıra Bekleniyor</div>
             <span id="open-status-badge" class="score-badge" style="display:none;">El Açıldı</span>
         </div>
         <div class="btn-group">
@@ -1686,7 +1698,7 @@
             <button class="btn btn-mode katlamali" id="mode-btn" onclick="toggleGameMode()">Mod: Katlamalı</button>
             <button class="btn btn-penalty-on" id="penalty-mode-btn" onclick="togglePenaltyMode()">Cezalı: Açık</button>
             <button class="btn" onclick="openScoreboard()">Sonuç</button>
-<button class="btn" id="mic-btn" onclick="toggleVoiceChat()">🎤 Ses: Kapalı</button>
+<button class="btn" id="mic-btn" onclick="toggleVoiceChat()">🎤 Mic.: Kapalı</button>
 <button class="btn btn-lobby" onclick="toggleLobbyModal(true)">Oda</button>
 <button class="btn btn-fs" id="fullscreen-btn" onclick="toggleFullScreen()">⛶ Tam Ekran</button>
         </div>
@@ -1714,7 +1726,7 @@
                 </div>
 
                 <div class="hub-center-group">
-                    <div class="center-turn-pill" id="center-turn-pill">Sıra Sende</div>
+                    <div class="center-turn-pill" id="center-turn-pill" role="status" aria-live="polite">Sıra Sende</div>
                     <div class="indicator-area">
                         <div id="indicator-slot" class="discard-slot"></div>
                         <span class="area-label">Gösterge</span>
@@ -1945,6 +1957,7 @@ function createOnlineRoom() {
                 }
                 if (typeof updateLobbyUI === 'function') updateLobbyUI();
                 if (typeof broadcastLobbyState === 'function') broadcastLobbyState();
+                if (typeof updateTurnUI === 'function') updateTurnUI();
             });
 
             peer.on('connection', (conn) => {
@@ -3792,8 +3805,9 @@ function openScoreboard(winnerTitle = '') {
                 }
             }
             syncCornerBoxesWithPlayers();
-            const turnPill = document.getElementById('center-turn-pill');
-            if (turnPill) turnPill.classList.toggle('visible', isMyTurn() && players.length > 1);
+	// Orta sıra hapı artık updateTurnUI tarafından yönetiliyor
+            //const turnPill = document.getElementById('center-turn-pill');
+            //if (turnPill) turnPill.classList.toggle('visible', isMyTurn() && players.length > 1);
 
             const myPile = players[mySeatIndex]?.discardPile || [];
             if (myPile.length > 0) {
@@ -3907,20 +3921,125 @@ function openScoreboard(winnerTitle = '') {
             } catch (e) {}
         }
 
+        let __lastTurnChimeKey = '';
+
+        function playTurnPassChime(isMine) {
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return;
+                if (!sharedTurnAudioCtx || sharedTurnAudioCtx.state === 'closed') {
+                    sharedTurnAudioCtx = new AudioCtx();
+                }
+                const ctx = sharedTurnAudioCtx;
+                const run = () => {
+                    const t0 = ctx.currentTime;
+                    const tone = (freq, offset, dur, vol) => {
+                        const osc = ctx.createOscillator();
+                        const gain = ctx.createGain();
+                        osc.type = isMine ? 'triangle' : 'sine';
+                        osc.frequency.setValueAtTime(freq, t0 + offset);
+                        gain.gain.setValueAtTime(vol, t0 + offset);
+                        gain.gain.exponentialRampToValueAtTime(0.001, t0 + offset + dur);
+                        osc.connect(gain);
+                        gain.connect(ctx.destination);
+                        osc.start(t0 + offset);
+                        osc.stop(t0 + offset + dur + 0.01);
+                    };
+                    if (isMine) {
+                        tone(740, 0, 0.14, 0.18);
+                        tone(988, 0.16, 0.24, 0.18);
+                    } else {
+                        tone(520, 0, 0.09, 0.07);
+                    }
+                };
+                if (ctx.state === 'suspended') {
+                    ctx.resume().then(run).catch(() => {});
+                } else {
+                    run();
+                }
+            } catch (_) {}
+        }
+
+        function syncDiscardTurnLights(activeSeat, mine) {
+            const targets = [
+                document.getElementById('discard-slot'),
+                document.getElementById('right-discard-zone'),
+                document.getElementById('left-discard-slot'),
+                document.getElementById('left-discard-zone'),
+                document.getElementById('corner-tl-slot'),
+                document.getElementById('corner-tr-slot')
+            ];
+            targets.forEach(el => { if (el) el.classList.remove('turn-glow'); });
+
+            if (players.length <= 1 || mine) {
+                const rightZone = document.getElementById('right-discard-zone');
+                const rightSlot = document.getElementById('discard-slot');
+                if (rightZone) rightZone.classList.add('turn-glow');
+                if (rightSlot) rightSlot.classList.add('turn-glow');
+                return;
+            }
+
+            const seatCount = (typeof maxSeats === 'number' && maxSeats > 0) ? maxSeats : players.length;
+            const leftSeat = (mySeatIndex - 1 + seatCount) % seatCount;
+            const rightSeat = (mySeatIndex + 1) % seatCount;
+            const oppSeat = (mySeatIndex + 2) % seatCount;
+
+            if (activeSeat === leftSeat) {
+                const leftZone = document.getElementById('left-discard-zone');
+                const leftSlot = document.getElementById('left-discard-slot');
+                if (leftZone) leftZone.classList.add('turn-glow');
+                if (leftSlot) leftSlot.classList.add('turn-glow');
+            } else if (activeSeat === rightSeat) {
+                const trSlot = document.getElementById('corner-tr-slot');
+                if (trSlot) trSlot.classList.add('turn-glow');
+            } else if (seatCount === 4 && activeSeat === oppSeat) {
+                const tlSlot = document.getElementById('corner-tl-slot');
+                if (tlSlot) tlSlot.classList.add('turn-glow');
+            }
+        }
+
         function updateTurnUI() {
             const badge = document.getElementById('turn-badge');
+            const centerPill = document.getElementById('center-turn-pill');
+            const meldsBoard = document.querySelector('.melds-board');
             if (players.length <= 1) {
-                badge.innerText = hasDrawnThisTurn ? "Pratik (Taş At)" : "Pratik (Taş Çek)";
-                badge.classList.toggle('turn-active', hasDrawnThisTurn);
+                const phaseText = hasDrawnThisTurn ? "Pratik (Taş At)" : "Pratik (Taş Çek)";
+                if (badge) {
+                    badge.innerText = phaseText;
+                    badge.classList.toggle('turn-active', hasDrawnThisTurn);
+                }
+                if (centerPill) {
+                    centerPill.textContent = phaseText;
+                    centerPill.classList.add('visible');
+                }
+                if (meldsBoard) meldsBoard.classList.add('is-my-turn');
+                syncDiscardTurnLights(currentTurnSeat, true);
+                if (typeof syncProminentTurnUI === 'function') syncProminentTurnUI(currentTurnSeat, phaseText, false);
                 return;
             }
             const activePlayer = players[currentTurnSeat];
-            if (isMyTurn()) {
-                badge.innerText = hasDrawnThisTurn ? "Sıra Sende (Taş At)" : "Sıra Sende (Taş Çek)";
-                badge.classList.add('turn-active');
-            } else {
-                badge.innerText = `Sıra: ${activePlayer ? activePlayer.name : '-'}`;
-                badge.classList.remove('turn-active');
+            const mine = typeof isMyTurn === 'function' ? isMyTurn() : (currentTurnSeat === mySeatIndex);
+            const phaseText = mine
+                ? (hasDrawnThisTurn ? "Sıra Sende (Taş At)" : "Sıra Sende (Taş Çek)")
+                : (hasDrawnThisTurn ? "Taş Atma Sırası" : "Taş Çekme Sırası");
+            const otherText = `Sıra: ${activePlayer ? activePlayer.name : '-'}`;
+
+            if (badge) {
+                badge.innerText = mine ? phaseText : otherText;
+                badge.classList.toggle('turn-active', mine);
+            }
+            if (centerPill) {
+                centerPill.textContent = mine ? phaseText : otherText;
+                centerPill.classList.toggle('visible', true);
+            }
+            if (meldsBoard) meldsBoard.classList.toggle('is-my-turn', mine);
+            syncDiscardTurnLights(currentTurnSeat, mine);
+            if (typeof syncProminentTurnUI === 'function') syncProminentTurnUI(currentTurnSeat, phaseText, mine);
+
+            const turnKey = `${netMode}:${currentTurnSeat}:${mine ? 'me' : 'other'}`;
+            if (turnKey !== __lastTurnChimeKey) {
+                __lastTurnChimeKey = turnKey;
+                playTurnPassChime(mine);
             }
         }
 
@@ -4030,6 +4149,7 @@ function drawFromLeftDiscard(targetSlot = null) {
         let lastTileDiscardSoundAt = 0;
 
       function playTileDiscardSound() {
+            return;
             try {
                 const nowMs = Date.now();
                 if (nowMs - lastTileDiscardSoundAt < 45) return;
@@ -7258,7 +7378,7 @@ function sortBySeries() {
                     localAudioStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
                     voiceEnabled = true;
                     const btn = document.getElementById('mic-btn');
-                    if (btn) { btn.innerText = '🎤 Ses: Açık'; btn.classList.add('btn-mic-on'); }
+                    if (btn) { btn.innerText = '🎤 Mic.: Açık'; btn.classList.add('btn-mic-on'); }
                     if (netMode === 'host') Object.keys(clientConns).forEach(pid => callPeerForVoice(pid));
                     else if (netMode === 'client' && hostConn) callPeerForVoice(hostConn.peer);
                     showToast('Mikrofon açıldı.');
