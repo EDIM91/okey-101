@@ -1554,6 +1554,12 @@
             box-shadow: 0 0 0 2px rgba(255, 235, 59, 0.55), 0 0 18px 4px rgba(0, 230, 118, 0.9) !important;
             animation: discardTurnBeacon 1.15s ease-in-out infinite;
         }
+       .deck-pile.turn-glow,
+        .deck-area.turn-glow .deck-pile {
+            border-color: #ffeb3b !important;
+            box-shadow: 0 0 0 2px rgba(255, 235, 59, 0.65), 0 0 18px 4px rgba(0, 230, 118, 0.92) !important;
+            animation: discardTurnBeacon 1.15s ease-in-out infinite;
+        }
         @keyframes discardTurnBeacon {
             0%, 100% { filter: brightness(1); transform: scale(1); }
             50% { filter: brightness(1.28); transform: scale(1.05); }
@@ -2690,37 +2696,27 @@ function applyPenalty(seatIndex, amount, reason, isInGamePenalty = true) {
                 revertedDiscardPenalty: false,
                 meldPenaltyApplied: false,
                 appliedSidePen: 0,
+                pendingSideRefund: true,
                 consumed: false,
                 at: Date.now()
             };
 
-            // Seçenek C: Yandan alınan taş işlekse veya Okey ise atanın cezası geri alınıp sayı x çarpan uygulanır
-            if (matchedDiscard) {
-                const revertPen = -OKEY101_RULES.playableTilePenalty;
-                const sideMult = OKEY101_RULES.sideOpenSeriesMultiplier ?? 10;
-                if (matchedDiscard.wasOkey) {
-                    const okeyNum = okeyTile?.number || 0;
-                    const okeyPen = okeyNum * sideMult;
-                    if (isCezali && players[fromSeat]) {
-                        applyPenalty(fromSeat, revertPen, `İşlek/Okey ceza iadesi (${revertPen})`, true);
-                        applyPenalty(fromSeat, okeyPen, `Atılan Okey ${players[seatIdx].name} tarafından alındı (${okeyNum}×${sideMult})`, true);
-                        window.__lastLeftTake.revertedDiscardPenalty = true;
-                        window.__lastLeftTake.meldPenaltyApplied = true;
-                        window.__lastLeftTake.appliedSidePen = okeyPen;
-                    }
-                    lastDiscardInfo = null;
-                } else if (matchedDiscard.wasPlayable) {
-                    const tileNum = drawn.isFakeOkey ? (okeyTile?.number || 0) : drawn.number;
-                    const sidePen = tileNum * sideMult;
-                    if (isCezali && players[fromSeat]) {
-                        applyPenalty(fromSeat, revertPen, `İşlek ceza iadesi (${revertPen})`, true);
-                        applyPenalty(fromSeat, sidePen, `İşlek ${tileNum} taşı ${players[seatIdx].name} tarafından alındı (${tileNum}×${sideMult})`, true);
-                        window.__lastLeftTake.revertedDiscardPenalty = true;
-                        window.__lastLeftTake.meldPenaltyApplied = true;
-                        window.__lastLeftTake.appliedSidePen = sidePen;
-                    }
-                    lastDiscardInfo = null;
-                }
+            const isPlayableNow = (typeof isTilePlayableOnTable === 'function') && isTilePlayableOnTable(drawn);
+            const wasOkeyTake = matchedDiscard ? !!matchedDiscard.wasOkey : isActualOkey(drawn);
+            const wasPlayableTake = matchedDiscard ? !!matchedDiscard.wasPlayable : isPlayableNow;
+            const wildNum = Number(okeyTile?.number) || 0;
+            const tileNum = (wasOkeyTake || drawn?.isFakeOkey) ? wildNum : (Number(drawn?.number) || 0);
+
+            window.__lastLeftTake.wasOkey = wasOkeyTake;
+            window.__lastLeftTake.wasPlayable = wasPlayableTake;
+            window.__lastLeftTake.tileNum = tileNum;
+            window.__lastLeftTake.pendingDiscardRefund = !!(isCezali && (wasOkeyTake || wasPlayableTake));
+            window.__lastLeftTake.revertedDiscardPenalty = false;
+            window.__lastLeftTake.meldPenaltyApplied = false;
+            window.__lastLeftTake.appliedSidePen = 0;
+
+            if (matchedDiscard || isPlayableNow) {
+                lastDiscardInfo = null;
             }
 
             if (seatIdx === mySeatIndex) {
@@ -2770,12 +2766,26 @@ function applyPenalty(seatIndex, amount, reason, isInGamePenalty = true) {
                         )).length;
                     }, 0);
                     const countForPenalty = Math.max(1, matchingCount);
-                    const pen = tileNum * 10;
-                    applyPenalty(leftSeat, pen, `Attığı taşla ${p.name} ${modeUsed === 'pair' ? 'çift' : 'puan'} açtı (${tileNum}×10)`, true);
-                    lastDiscardInfo = null;
-                    if (window.__lastLeftTake && window.__lastLeftTake.tile?.id === takenTileId) {
+                    const revertPen = -(Number(OKEY101_RULES.playableTilePenalty) || 101);
+                    const pen = tileNum * sideMult;
+                    const info = window.__lastLeftTake;
+                    if (info && !info.consumed && !info.meldPenaltyApplied && info.tile?.id === takenTileId) {
+                        info.consumed = true;
+                        info.meldPenaltyApplied = true;
+                        if (info.pendingDiscardRefund) {
+                            applyPenalty(leftSeat, revertPen, `İşlek/Okey ceza iadesi (${revertPen})`, true);
+                            info.pendingDiscardRefund = false;
+                            info.revertedDiscardPenalty = true;
+                        }
+                        if (pen > 0) {
+                            info.appliedSidePen = pen;
+                            applyPenalty(leftSeat, pen, `Attığı taşla ${p.name} ${modeUsed === 'pair' ? 'çift' : 'puan'} açtı (${tileNum}×${sideMult})`, true);
+                        }
                         window.__lastLeftTake = null;
+                    } else if (pen > 0) {
+                        applyPenalty(leftSeat, pen, `Attığı taşla ${p.name} ${modeUsed === 'pair' ? 'çift' : 'puan'} açtı (${tileNum}×${sideMult})`, true);
                     }
+                    lastDiscardInfo = null;
                 }
             } else if (window.__lastLeftTake && !window.__lastLeftTake.consumed && !window.__lastLeftTake.meldPenaltyApplied) {
                 const info = window.__lastLeftTake;
@@ -2793,11 +2803,18 @@ function applyPenalty(seatIndex, amount, reason, isInGamePenalty = true) {
                         )).length;
                     }, 0);
                     const countForPenalty = Math.max(1, matchingCount);
-                    const pen = tileNum * 10;
+                    const revertPen = -(Number(OKEY101_RULES.playableTilePenalty) || 101);
+                    const pen = tileNum * sideMult;
                     info.consumed = true;
                     info.meldPenaltyApplied = true;
+                    if (info.pendingDiscardRefund) {
+                        applyPenalty(info.seatIndex, revertPen, `İşlek/Okey ceza iadesi (${revertPen})`, true);
+                        info.pendingDiscardRefund = false;
+                        info.revertedDiscardPenalty = true;
+                    }
                     if (pen > 0) {
-                        applyPenalty(info.seatIndex, pen, `Soldan alınıp açılan taş (${tileNum}×10)`, true);
+                        info.appliedSidePen = pen;
+                        applyPenalty(info.seatIndex, pen, `Soldan alınıp açılan taş (${tileNum}×${sideMult})`, true);
                     }
                     window.__lastLeftTake = null;
                 }
@@ -2898,11 +2915,19 @@ function applyPenalty(seatIndex, amount, reason, isInGamePenalty = true) {
                 if (matchedTile && typeof info.seatIndex === 'number' && info.seatIndex !== seatIdx && players[info.seatIndex]) {
                     const isWild = isActualOkey(matchedTile) || matchedTile.isFakeOkey;
                     const tileNum = isWild ? (Number(okeyTile?.number) || 0) : (Number(matchedTile.number) || 0);
-                    const pen = tileNum * 10;
+                    const sideMult = OKEY101_RULES.sideOpenSeriesMultiplier ?? 10;
+                    const revertPen = -(Number(OKEY101_RULES.playableTilePenalty) || 101);
+                    const calcPen = tileNum * sideMult;
                     info.consumed = true;
                     info.meldPenaltyApplied = true;
-                    if (pen > 0) {
-                        applyPenalty(info.seatIndex, pen, `Soldan alınıp işlenen taş (${tileNum}×10)`, true);
+                    if (info.pendingDiscardRefund) {
+                        applyPenalty(info.seatIndex, revertPen, `İşlek/Okey ceza iadesi (${revertPen})`, true);
+                        info.pendingDiscardRefund = false;
+                        info.revertedDiscardPenalty = true;
+                    }
+                    if (calcPen > 0) {
+                        info.appliedSidePen = calcPen;
+                        applyPenalty(info.seatIndex, calcPen, `Soldan alınıp işlenen taş (${tileNum}×${sideMult})`, true);
                     }
                     window.__lastLeftTake = null;
                 }
@@ -2973,10 +2998,17 @@ function applyPenalty(seatIndex, amount, reason, isInGamePenalty = true) {
                     const isWild = isActualOkey(matchedTile) || matchedTile.isFakeOkey;
                     const tileNum = isWild ? (Number(okeyTile?.number) || 0) : (Number(matchedTile.number) || 0);
                     const sideMult = OKEY101_RULES.sideOpenSeriesMultiplier ?? 10;
+                    const revertPen = -(Number(OKEY101_RULES.playableTilePenalty) || 101);
                     const pen = tileNum * sideMult;
                     info.consumed = true;
                     info.meldPenaltyApplied = true;
+                    if (info.pendingDiscardRefund) {
+                        applyPenalty(info.seatIndex, revertPen, `İşlek/Okey ceza iadesi (${revertPen})`, true);
+                        info.pendingDiscardRefund = false;
+                        info.revertedDiscardPenalty = true;
+                    }
                     if (pen > 0) {
+                        info.appliedSidePen = pen;
                         applyPenalty(info.seatIndex, pen, `Soldan alınıp çifte işlenen taş (${tileNum}×${sideMult})`, true);
                     }
                     window.__lastLeftTake = null;
@@ -3030,29 +3062,20 @@ function applyPenalty(seatIndex, amount, reason, isInGamePenalty = true) {
                 }
                 if (typeof tileCountAfter === 'number') p.tileCount = tileCountAfter;
 
-                const lastTake = window.__lastLeftTake;
-                if (lastTake && lastTake.revertedDiscardPenalty && typeof lastTake.seatIndex === 'number' && players[lastTake.seatIndex]) {
-                    const revertPen = OKEY101_RULES.playableTilePenalty;
-                    const sidePen = Number(lastTake.appliedSidePen) || 0;
-                    if (sidePen > 0) {
-                        applyPenalty(lastTake.seatIndex, -sidePen, `İade edilen taş çarpanı geri alındı (-${sidePen})`, true);
-                    }
-                    if (revertPen > 0) {
-                        applyPenalty(lastTake.seatIndex, revertPen, `İade edilen taş için atma cezası geri yüklendi (+${revertPen})`, true);
-                    }
+                if (window.__lastLeftTake) {
+                    window.__lastLeftTake.consumed = true;
+                    window.__lastLeftTake.pendingDiscardRefund = false;
                 }
-
                 window.__lastLeftTake = null;
                 tookFromLeftTile = null;
 
-               
                 // Sıra oyuncuda kalır; yandan alınan taş iade edildi, oyuncu ortadan kendi çekecek
                 currentTurnSeat = seatIdx;
                 hasDrawnThisTurn = false;
                 hostTurnHasDrawn = false;
                 turnLayOffCounts = {};
                 if (currentTurnSeat === mySeatIndex) notifyMyTurn();
-              broadcastGameState(`${p.name}, yandan taş alıp açamadı. Taş iade edildi.`);
+                broadcastGameState(`${p.name}, yandan taş alıp açamadı. Taş iade edildi.`);
                 return;
             }
 
@@ -3960,8 +3983,9 @@ function openScoreboard(winnerTitle = '') {
             } catch (_) {}
         }
 
-        function syncDiscardTurnLights(activeSeat, mine) {
+       function syncDiscardTurnLights(activeSeat, mine) {
             const targets = [
+                document.getElementById('deck-pile'),
                 document.getElementById('discard-slot'),
                 document.getElementById('right-discard-zone'),
                 document.getElementById('left-discard-slot'),
@@ -3972,10 +3996,15 @@ function openScoreboard(winnerTitle = '') {
             targets.forEach(el => { if (el) el.classList.remove('turn-glow'); });
 
             if (players.length <= 1 || mine) {
-                const rightZone = document.getElementById('right-discard-zone');
-                const rightSlot = document.getElementById('discard-slot');
-                if (rightZone) rightZone.classList.add('turn-glow');
-                if (rightSlot) rightSlot.classList.add('turn-glow');
+                if (!hasDrawnThisTurn) {
+                    const deckPile = document.getElementById('deck-pile');
+                    if (deckPile) deckPile.classList.add('turn-glow');
+                } else {
+                    const rightZone = document.getElementById('right-discard-zone');
+                    const rightSlot = document.getElementById('discard-slot');
+                    if (rightZone) rightZone.classList.add('turn-glow');
+                    if (rightSlot) rightSlot.classList.add('turn-glow');
+                }
                 return;
             }
 
@@ -7424,7 +7453,7 @@ function sortBySeries() {
             voiceCalls = {};
             document.querySelectorAll('audio[id^="voice-"]').forEach(el => el.remove());
             const btn = document.getElementById('mic-btn');
-            if (btn) { btn.innerText = '🎤 Ses: Kapalı'; btn.classList.remove('btn-mic-on'); }
+            if (btn) { btn.innerText = '🎤 Mic: Kapalı'; btn.classList.remove('btn-mic-on'); }
         }
 
         function toggleChatPopup(show) {
@@ -7725,10 +7754,20 @@ function sortBySeries() {
   const syncSeatLabels = (lab) => {
     const seats = (lab && typeof lab.getPlayers === "function") ? lab.getPlayers() : null;
     if (!Array.isArray(seats)) return seats;
-    SEAT_LABELS.forEach((label, idx) => {
-      if (seats[idx]) seats[idx].name = label;
-    });
-    return seats;
+    const inputEl = document.getElementById("player-name-input");
+const inputName = (inputEl && inputEl.value ? inputEl.value : "").trim();
+const savedName = (localStorage.getItem("okey101_name") || "").trim();
+const hostName = inputName || savedName || "";
+
+if (seats[0] && !seats[0].isBot && hostName && seats[0].name === "Host") {
+  seats[0].name = hostName;
+}
+for (let idx = 1; idx < SEAT_LABELS.length; idx++) {
+  if (seats[idx] && seats[idx].isBot) {
+    seats[idx].name = SEAT_LABELS[idx];
+  }
+}
+return seats;
   };
 
   const redrawBoard = () => {
@@ -7854,7 +7893,7 @@ function sortBySeries() {
     const { next, total } = found;
     const tile = makeTile(next.color, next.number, { isOkey: next.isOkey });
     const players = syncSeatLabels(lab) || window.players || [];
-    const leftSeatIndex = 3;
+    const leftSeatIndex = (Array.isArray(players) && players.length > 0) ? players.length - 1 : 3;
     const leftPlayerName = players[leftSeatIndex]?.name || "Sol Oyuncu";
 
     if (typeof lab.putLeftTile === "function" && lab.putLeftTile.length > 0) {
@@ -7902,7 +7941,8 @@ function sortBySeries() {
 
     const okeySpec = getOkeySpec();
     const okeyTile = () => makeTile(okeySpec.color, okeySpec.number, { isOkey: true });
-    const seatLabel = SEAT_LABELS[seatIndex] || `${seatIndex + 1}.koltuk`;
+    const existingSeats = (lab && typeof lab.getPlayers === "function") ? lab.getPlayers() : (window.players || []);
+const seatLabel = (Array.isArray(existingSeats) && existingSeats[seatIndex]?.name) || SEAT_LABELS[seatIndex] || `${seatIndex + 1}.koltuk`;
 
     let meldsToAdd = [];
     let isPairs = false;
