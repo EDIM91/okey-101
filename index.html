@@ -1873,6 +1873,16 @@
             }
         }
 
+        window.getPeerIceServers = function () {
+            return [
+                { urls: 'stun:stun.l.google.com:19302' },
+                { urls: 'stun:stun1.l.google.com:19302' }
+                // İhtiyaç olursa TURN sunucunu buraya ekle:
+                // { urls: 'turn:SUNUCU_ADRESI:3478', username: 'KULLANICI', credential: 'SIFRE' }
+            ];
+        };
+
+
         function cleanupPeer() {
             stopVoiceChat();
             if (peer) {
@@ -1881,6 +1891,62 @@
             }
             hostConn = null;
             clientConns = {};
+        }
+
+        if (!window.__mabedBgReconnectBound) {
+            window.__mabedBgReconnectBound = true;
+            let __wasHidden = false;
+            let __recoverTimer = null;
+
+            const __scheduleRecover = () => {
+                clearTimeout(__recoverTimer);
+                __recoverTimer = setTimeout(() => {
+                    if (document.hidden) return;
+                    if (typeof netMode === 'undefined' || !netMode || netMode === 'solo') return;
+
+                    if (netMode === 'host') {
+                        if (peer && !peer.destroyed && peer.disconnected && typeof peer.reconnect === 'function') {
+                            try { peer.reconnect(); } catch (_) {}
+                        }
+                        if (typeof broadcastLobbyState === 'function') {
+                            try { broadcastLobbyState(); } catch (_) {}
+                        }
+                        if (typeof broadcastGameState === 'function') {
+                            try { broadcastGameState(); } catch (_) {}
+                        }
+                        return;
+                    }
+
+                    if (netMode === 'client') {
+                        if (hostConn && hostConn.open) return;
+                        if (peer && !peer.destroyed && peer.disconnected && typeof peer.reconnect === 'function') {
+                            try { peer.reconnect(); } catch (_) {}
+                        }
+                        if (typeof roomCode === 'string' && roomCode.length >= 4 && typeof joinOnlineRoom === 'function') {
+                            const codeInput = document.getElementById('join-code-input');
+                            if (codeInput && !codeInput.value) codeInput.value = roomCode;
+                            try { joinOnlineRoom(); } catch (_) {}
+                        }
+                    }
+                }, 900);
+            };
+
+            document.addEventListener('visibilitychange', () => {
+                if (document.hidden) {
+                    __wasHidden = true;
+                    clearTimeout(__recoverTimer);
+                } else if (__wasHidden) {
+                    __wasHidden = false;
+                    __scheduleRecover();
+                }
+            });
+
+            window.addEventListener('pageshow', () => {
+                if (__wasHidden) {
+                    __wasHidden = false;
+                    __scheduleRecover();
+                }
+            });
         }
 
         function startSoloPractice() {
@@ -1935,8 +2001,15 @@ function createOnlineRoom() {
             const statusEl = document.getElementById('lobby-status-text');
             if (statusEl) statusEl.innerText = 'Oda oluşturuluyor...';
 
+           const iceServers = (typeof window.getPeerIceServers === 'function')
+                ? window.getPeerIceServers()
+                : [
+                    { urls: 'stun:stun.l.google.com:19302' },
+                    { urls: 'stun:stun1.l.google.com:19302' }
+                ];
+
             peer = new Peer(ROOM_PREFIX + roomCode, {
-                config: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }] }
+                config: { iceServers }
             });
 
             peer.on('open', () => {
@@ -1967,18 +2040,31 @@ function createOnlineRoom() {
             });
 
             peer.on('connection', (conn) => {
+                if (window.__pendingDisconnectTimers && window.__pendingDisconnectTimers[conn.peer]) {
+                    clearTimeout(window.__pendingDisconnectTimers[conn.peer]);
+                    delete window.__pendingDisconnectTimers[conn.peer];
+                }
                 conn.on('data', (msg) => handleHostReceivedMessage(conn, msg));
                 conn.on('close', () => {
                     const leftPlayer = Array.isArray(players) ? players.find(p => p && p.peerId === conn.peer) : null;
-                    if (leftPlayer) {
-                        if (typeof showToast === 'function') showToast(`${leftPlayer.name} odadan ayrıldı.`);
+                    if (!leftPlayer) return;
+
+                    window.__pendingDisconnectTimers = window.__pendingDisconnectTimers || {};
+                    clearTimeout(window.__pendingDisconnectTimers[conn.peer]);
+                    window.__pendingDisconnectTimers[conn.peer] = setTimeout(() => {
+                        delete window.__pendingDisconnectTimers[conn.peer];
+                        const stillMissing = Array.isArray(players) ? players.find(p => p && p.peerId === conn.peer) : null;
+                        if (!stillMissing) return;
+                        if (clientConns && clientConns[conn.peer] && clientConns[conn.peer].open) return;
+
+                        if (typeof showToast === 'function') showToast(`${stillMissing.name} odadan ayrıldı.`);
                         players = players.filter(p => p && p.peerId !== conn.peer);
                         players.sort((a, b) => (a.seatIndex || 0) - (b.seatIndex || 0));
                         players.forEach((p, idx) => { p.seatIndex = idx; });
                         if (typeof clientConns === 'object' && clientConns) delete clientConns[conn.peer];
                         if (typeof updateLobbyUI === 'function') updateLobbyUI();
                         if (typeof broadcastLobbyState === 'function') broadcastLobbyState();
-                    }
+                    }, 25000);
                 });
             });
 
@@ -1986,9 +2072,14 @@ function createOnlineRoom() {
                 if (typeof handleIncomingVoiceCall === 'function') handleIncomingVoiceCall(call);
             });
             peer.on('error', (err) => {
-                if (statusEl) statusEl.innerText = 'Bağlantı hatası: ' + err.type;
+                const errType = err?.type || 'unknown';
+                if (statusEl) statusEl.innerText = 'Bağlantı hatası: ' + errType;
+                if ((errType === 'disconnected' || errType === 'network' || errType === 'server-error') && peer && !peer.destroyed && typeof peer.reconnect === 'function') {
+                    try { peer.reconnect(); } catch (_) {}
+                }
             });
         }
+
         function joinOnlineRoom() {
             const code = (document.getElementById('join-code-input').value || '').trim().toUpperCase();
             if (code.length < 4) {
@@ -2000,26 +2091,64 @@ function createOnlineRoom() {
             roomCode = code;
             const myName = getPlayerNameInput();
 
-            document.getElementById('lobby-status-text').innerText = `${roomCode} odasına bağlanılıyor...`;
-            peer = new Peer({
-                config: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }] }
-            });
+            const iceServers = (typeof window.getPeerIceServers === 'function')
+                ? window.getPeerIceServers()
+                : [
+                    { urls: 'stun:stun.l.google.com:19302' },
+                    { urls: 'stun:stun1.l.google.com:19302' }
+                ];
+
+            const statusEl = document.getElementById('lobby-status-text');
+            if (statusEl) statusEl.innerText = `${roomCode} odasına bağlanılıyor...`;
+
+            peer = new Peer({ config: { iceServers } });
+
+            let retryTimer = null;
+            const scheduleRetry = (delayMs = 2000) => {
+                clearTimeout(retryTimer);
+                if (document.hidden || netMode !== 'client') return;
+                retryTimer = setTimeout(() => {
+                    if (!document.hidden && netMode === 'client' && (!hostConn || !hostConn.open) && typeof joinOnlineRoom === 'function') {
+                        joinOnlineRoom();
+                    }
+                }, delayMs);
+            };
 
             peer.on('open', () => {
                 hostConn = peer.connect(ROOM_PREFIX + roomCode, { reliable: true });
                 hostConn.on('open', () => {
+                    clearTimeout(retryTimer);
                     hostConn.send({ type: 'JOIN', name: myName });
                 });
                 hostConn.on('data', (msg) => handleClientReceivedMessage(msg));
                 hostConn.on('close', () => {
-                    showToast("Oda kurucusu bağlantıyı kapattı.");
-                    toggleLobbyModal(true);
+                    if (document.hidden) return;
+                    showToast("Bağlantı koptu, yeniden bağlanılıyor...");
+                    scheduleRetry(1500);
+                });
+                hostConn.on('error', () => {
+                    scheduleRetry(2000);
                 });
             });
 
             peer.on('call', (call) => handleIncomingVoiceCall(call));
             peer.on('error', (err) => {
-                document.getElementById('lobby-status-text').innerText = "Odaya bağlanılamadı: " + err.type;
+                const errType = err?.type || 'unknown';
+                if (statusEl) {
+                    if (errType === 'peer-unavailable') {
+                        statusEl.innerText = `${roomCode} odası bulunamadı veya host çevrimdışı.`;
+                    } else if (errType === 'network' || errType === 'disconnected' || errType === 'server-error') {
+                        statusEl.innerText = `Ağ hatası (${errType}), tekrar deneniyor...`;
+                    } else {
+                        statusEl.innerText = `Odaya bağlanılamadı: ${errType}`;
+                    }
+                }
+                if (errType === 'network' || errType === 'disconnected' || errType === 'server-error') {
+                    if (peer && !peer.destroyed && peer.disconnected && typeof peer.reconnect === 'function') {
+                        try { peer.reconnect(); } catch (_) {}
+                    }
+                    scheduleRetry(2500);
+                }
             });
         }
 
@@ -2123,20 +2252,62 @@ function broadcastLobbyState() {
                 });
             }
         }
+
+        if (!window.__mabedHeartbeatInterval) {
+            window.__mabedHeartbeatInterval = setInterval(() => {
+                if (typeof netMode === 'undefined' || netMode !== 'host') return;
+                if (typeof clientConns !== 'object' || !clientConns) return;
+                const pingPayload = { type: 'PING', ts: Date.now() };
+                Object.entries(clientConns).forEach(([peerId, c]) => {
+                    if (!c || !c.open || typeof c.send !== 'function') return;
+                    try {
+                        c.send(pingPayload);
+                    } catch (_) {
+                        try { c.close(); } catch (__) {}
+                        delete clientConns[peerId];
+                    }
+                });
+            }, 9000);
+        }
+
 function handleHostReceivedMessage(conn, msg) {
             if (!msg || !msg.type || !conn) return;
+            if (msg.type === 'PING') {
+                try { conn.send({ type: 'PONG', ts: msg.ts || Date.now() }); } catch (_) {}
+                return;
+            }
+            if (msg.type === 'PONG') return;
 
-            if (msg.type === 'JOIN') {
-                if (!Array.isArray(players)) players = [];
+            if (msg.type === 'JOIN') {                if (!Array.isArray(players)) players = [];
                 if (typeof clientConns !== 'object' || !clientConns) clientConns = {};
 
-                const existing = players.find(p => p && p.peerId === conn.peer);
+                const clearPendingTimer = (peerId) => {
+                    if (window.__pendingDisconnectTimers && peerId && window.__pendingDisconnectTimers[peerId]) {
+                        clearTimeout(window.__pendingDisconnectTimers[peerId]);
+                        delete window.__pendingDisconnectTimers[peerId];
+                    }
+                };
+
+                clearPendingTimer(conn.peer);
+
+                const incomingName = String(msg.name || '').trim();
+                const existing =
+                    players.find(p => p && p.peerId === conn.peer) ||
+                    (incomingName ? players.find(p => p && !p.isBot && p.seatIndex !== 0 && p.name === incomingName) : null);
+
                 if (existing) {
+                    const oldPeerId = existing.peerId;
+                    clearPendingTimer(oldPeerId);
+                    if (oldPeerId && oldPeerId !== conn.peer && clientConns[oldPeerId]) {
+                        delete clientConns[oldPeerId];
+                    }
+                    existing.peerId = conn.peer;
                     existing.isBot = false;
-                    existing.name = msg.name || existing.name;
+                    existing.name = incomingName || existing.name;
                     clientConns[conn.peer] = conn;
                     if (typeof updateLobbyUI === 'function') updateLobbyUI();
                     if (typeof broadcastLobbyState === 'function') broadcastLobbyState();
+                    if (typeof broadcastGameState === 'function') broadcastGameState();
                     return;
                 }
 
@@ -2229,6 +2400,13 @@ function handleHostReceivedMessage(conn, msg) {
         }
         function handleClientReceivedMessage(msg) {
             if (!msg || !msg.type) return;
+            if (msg.type === 'PING') {
+                if (hostConn && hostConn.open && typeof hostConn.send === 'function') {
+                    try { hostConn.send({ type: 'PONG', ts: msg.ts || Date.now() }); } catch (_) {}
+                }
+                return;
+            }
+            if (msg.type === 'PONG') return;
 
             if (msg.type === 'ERROR') {
                 showToast(msg.text);
@@ -2254,7 +2432,8 @@ function handleHostReceivedMessage(conn, msg) {
                 isKatlamali = msg.isKatlamali;
                 isCezali = msg.isCezali !== false;
                 players = msg.players;
-                const me = players.find(p => p.peerId === peer.id);
+                const myPeerId = (typeof peer !== 'undefined' && peer && peer.id) ? peer.id : null;
+                const me = myPeerId ? players.find(p => p && p.peerId === myPeerId) : null;
                 if (me) mySeatIndex = me.seatIndex;
                 document.getElementById('room-info-panel').style.display = 'flex';
                 document.getElementById('display-room-code').innerText = msg.roomCode;
