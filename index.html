@@ -490,11 +490,12 @@
             border: 1.5px dashed rgba(200, 230, 201, 0.35);
             border-radius: 8px;
             padding: 5px;
-            overflow: hidden !important;
+            overflow-y: auto;
+            overflow-x: hidden;
             display: flex;
             flex-direction: column;
             align-content: flex-start;
-            gap: 8px;
+            gap: 6px;
             position: relative;
             transition: background 0.15s, border-color 0.15s;
         }
@@ -904,7 +905,6 @@
         #scoreboard-modal .scoreboard-table th, #scoreboard-modal .scoreboard-table td { padding: 4px 6px; font-size: 11.5px; }
         .scoreboard-summary-note { font-size: 10px; color: #b0bec5; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         #scoreboard-modal .penalty-log-box { max-height: 250px; padding: 4px 7px; font-size: 10.5px; gap: 2px; }
-        }
 
      
 /* Üst Bar Katman ve Tek Satır Koruması */
@@ -1324,31 +1324,40 @@
 /* Mobil Yatay Görünüm */
 @media screen and (orientation: landscape) and (max-width: 959px) {
     .melds-columns-grid {
-        display: flex;
-        flex-direction: column;
-        gap: 3px;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-rows: repeat(2, minmax(0, 1fr));
+        height: 100%;
+        gap: 4px 6px;
+        align-items: stretch;
     }
     .meld-player-col {
         flex-direction: row;
         flex-wrap: wrap;
-        align-items: center;
-        gap: 4px;
-        padding: 2.5px 6px;
+        align-items: flex-start;
+        align-content: flex-start;
+        gap: 2px 4px;
+        padding: 3px 5px;
+        min-width: 0;
+        min-height: 0;
+        overflow: auto;
     }
     .meld-player-col-title {
-        border-bottom: none;
-        border-right: 1px solid rgba(255, 255, 255, 0.2);
-        padding-bottom: 0;
-        padding-right: 6px;
-        margin-right: 2px;
-        min-width: 96px;
-        max-width: 135px;
-        flex-shrink: 0;
+        width: 100%;
+        max-width: none;
+        min-width: 0;
+        border-right: none;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+        padding-right: 0;
+        padding-bottom: 1.5px;
+        margin-right: 0;
+        margin-bottom: 1px;
+        font-size: 8.5px;
     }
     .meld-tile {
-        width: 15px !important;
-        height: 21px !important;
-        font-size: 8px !important;
+        width: 14px !important;
+        height: 19px !important;
+        font-size: 7.5px !important;
     }
     .meld-tile.fake-okey {
         font-size: 4.5px !important;
@@ -1504,9 +1513,17 @@
             .status-badges { flex-wrap: nowrap; flex-shrink: 0; font-size: 9.5px; gap: 3px; }
             .btn-group { flex-wrap: nowrap; flex-shrink: 0; gap: 3px; }
             .btn-group .btn, .score-badge { padding: 2px 5px; font-size: 9.5px; white-space: nowrap; flex-shrink: 0; }
-            .corner-mini-box { height: calc(40px * var(--discard-zoom)); padding: 2px 5px; }
+            .corner-mini-box { height: calc(40px * var(--discard-zoom)); max-width: min(148px, 24vw); padding: 2px 5px; }
             .corner-mini-box .discard-slot { width: calc(26px * var(--discard-zoom)); height: calc(33px * var(--discard-zoom)); }
             .table-wrapper { padding: 43px 6px 2px 6px; }
+            .melds-columns-grid {
+                display: grid;
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                grid-template-rows: repeat(2, minmax(0, 1fr));
+                height: 100%;
+                gap: 3px 5px;
+            }
+            .meld-player-col { min-width: 0; min-height: 0; overflow: auto; }
             .rack-column-wrapper .center-table-hub { padding: 2px 6px !important; gap: 6px; }
             .rack-column-wrapper .center-table-hub .discard-slot,
             .rack-column-wrapper .center-table-hub .deck-pile { width: calc(28px * var(--discard-zoom)); height: calc(34px * var(--discard-zoom)); font-size: calc(10.5px * var(--discard-zoom)); }
@@ -1873,15 +1890,21 @@
             }
         }
 
-        window.getPeerIceServers = function () {
+       window.getPeerIceServers = function () {
             return [
                 { urls: 'stun:stun.l.google.com:19302' },
-                { urls: 'stun:stun1.l.google.com:19302' }
-                // İhtiyaç olursa TURN sunucunu buraya ekle:
-                // { urls: 'turn:SUNUCU_ADRESI:3478', username: 'KULLANICI', credential: 'SIFRE' }
+                { urls: 'stun:stun1.l.google.com:19302' },
+                {
+                    urls: [
+                        'turn:SUNUCU_ADRESI:3478?transport=udp',
+                        'turn:SUNUCU_ADRESI:3478?transport=tcp',
+                        'turns:SUNUCU_ADRESI:443?transport=tcp'
+                    ],
+                    username: 'KULLANICI',
+                    credential: 'SIFRE'
+                }
             ];
         };
-
 
         function cleanupPeer() {
             stopVoiceChat();
@@ -1917,8 +1940,11 @@
                         return;
                     }
 
-                    if (netMode === 'client') {
-                        if (hostConn && hostConn.open) return;
+                   if (netMode === 'client') {
+                        if (hostConn && hostConn.open) {
+                            try { hostConn.send({ type: 'PING', ts: Date.now() }); } catch (_) {}
+                            return;
+                        }
                         if (peer && !peer.destroyed && peer.disconnected && typeof peer.reconnect === 'function') {
                             try { peer.reconnect(); } catch (_) {}
                         }
@@ -5143,12 +5169,14 @@ function renderMeldsBoard() {
             for (let s = 0; s < seatCount; s++) {
                 const col = document.createElement('div');
                 col.className = 'meld-player-col';
+                col.dataset.seat = String(s);
                 col.style.display = 'flex';
                 col.style.flexDirection = 'row';
                 col.style.flexWrap = 'wrap';
                 col.style.alignItems = 'flex-start';
                 col.style.alignContent = 'flex-start';
-                col.style.overflow = 'visible';
+                col.style.minWidth = '0';
+                col.style.overflow = 'hidden';
 
                 const pName = safePlayers[s]?.name || `Koltuk ${s + 1}`;
                 const badgeHtml = (typeof formatOpeningBadgeHtml === 'function') ? formatOpeningBadgeHtml(s) : '';
