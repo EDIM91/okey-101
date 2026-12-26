@@ -6380,7 +6380,14 @@ function discardTileByIndex(index, discardSide = 'right') {
 
     const discarded = rack[index];
 
-   let failedSideOpen = false;
+  let failedSideOpen = false;
+    if (tookFromLeftTile) {
+        const stillInRack = Array.isArray(rack) && rack.some(t => t && t.id === tookFromLeftTile.id);
+        if (!stillInRack) {
+            tookFromLeftTile = null;
+            window.__lastLeftTake = null;
+        }
+    }
     if (tookFromLeftTile) {
         if (discarded.id !== tookFromLeftTile.id) {
             showToast("Yandan aldığın taşı sol tarafa geri bırakmalısın!");
