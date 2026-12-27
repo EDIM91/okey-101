@@ -1854,20 +1854,19 @@
         };
         let flipTargetIndex = null;
 
-                window.addEventListener('DOMContentLoaded', () => {
+                        window.addEventListener('DOMContentLoaded', () => {
             const params = new URLSearchParams(window.location.search);
             const r = params.get('room') || localStorage.getItem('okey101_last_room');
             if (r) document.getElementById('join-code-input').value = r.toUpperCase();
             const savedName = localStorage.getItem('okey101_name');
             if (savedName) document.getElementById('player-name-input').value = savedName;
 
-            // Sayfa arka planda yenilendiyse ve son 2 saat içinde bir odaya girildiyse otomatik bağlan
-            const activeRoom = (localStorage.getItem('okey101_active_room') || '').trim().toUpperCase();
-            const activeAt = Number(localStorage.getItem('okey101_active_at') || 0);
-            if (activeRoom.length >= 4 && (Date.now() - activeAt < 7200000)) {
+            // Yalnızca aktif sekme/uygulama arka planda yenilendiyse otomatik bağlan (uygulama kaydırılıp silindiyse sessionStorage otomatik temizlenir)
+            const activeRoom = (sessionStorage.getItem('okey101_active_room') || '').trim().toUpperCase();
+            if (activeRoom.length >= 4) {
                 const lobbyModal = document.getElementById('lobby-modal');
                 if (lobbyModal) lobbyModal.style.display = 'none';
-                showToast?.(`${activeRoom} odasına otomatik bağlanılıyor...`);
+                showToast?.(`${activeRoom} odasına yeniden bağlanılıyor...`);
                 setTimeout(() => {
                     if (typeof window.joinOnlineRoom === 'function') {
                         window.joinOnlineRoom(activeRoom);
@@ -1875,6 +1874,7 @@
                 }, 400);
             }
         });
+
 
 
         function getPlayerNameInput() {
@@ -1925,9 +1925,12 @@
             ];
         };
 
-               function cleanupPeer(keepActiveRoom = false) {
+                       function cleanupPeer(keepActiveRoom = false) {
             if (!keepActiveRoom) {
-                try { localStorage.removeItem('okey101_active_room'); } catch (_) {}
+                try {
+                    sessionStorage.removeItem('okey101_active_room');
+                    localStorage.removeItem('okey101_active_room');
+                } catch (_) {}
             }
             stopVoiceChat();
             if (peer) {
@@ -1937,6 +1940,7 @@
             hostConn = null;
             clientConns = {};
         }
+
 
 
         if (!window.__mabedBgReconnectBound) {
@@ -2638,7 +2642,7 @@ function handleHostReceivedMessage(conn, msg) {
                 });
             }
         }
-        function handleClientReceivedMessage(msg) {
+                function handleClientReceivedMessage(msg) {
             if (!msg || !msg.type) return;
             if (msg.type === 'PING') {
                 if (hostConn && hostConn.open && typeof hostConn.send === 'function') {
@@ -2648,10 +2652,20 @@ function handleHostReceivedMessage(conn, msg) {
             }
             if (msg.type === 'PONG') return;
 
+            if (msg.type === 'ROOM_CLOSED') {
+                netMode = 'solo';
+                roomCode = '';
+                cleanupPeer(false);
+                showToast?.('Oda kurucusu oyunu kapattı.');
+                toggleLobbyModal?.(true);
+                return;
+            }
+
             if (msg.type === 'ERROR') {
                 showToast(msg.text);
                 return;
             }
+
 
             if (msg.type === 'TABLE_NOTICE') {
                 if (msg.id && msg.id !== lastSeenTableNoticeId) {
@@ -8056,11 +8070,42 @@ function sortBySeries() {
             window.__pendingDisconnectTimers = window.__pendingDisconnectTimers || {};
             clientConns = {};
 
-            const iceServers = (typeof window.getPeerIceServers === 'function')
+                        const iceServers = (typeof window.getPeerIceServers === 'function')
                 ? window.getPeerIceServers()
-                : [{ urls: 'stun:https://google.com' }, { urls: 'stun:https://google.com' }];
+                : [
+                    { urls: 'stun:https://google.com' },
+                    { urls: 'stun:https://google.com' },
+                    { urls: 'stun:stun.relay.metered.ca:80' },
+                    {
+                        urls: 'turn:global.relay.metered.ca:80',
+                        username: 'e8dd65b92f62d3e365b807c9',
+                        credential: 'uWdWNmkhvyqTEEaO'
+                    },
+                    {
+                        urls: 'turn:global.relay.metered.ca:80?transport=tcp',
+                        username: 'e8dd65b92f62d3e365b807c9',
+                        credential: 'uWdWNmkhvyqTEEaO'
+                    },
+                    {
+                        urls: 'turn:global.relay.metered.ca:443',
+                        username: 'e8dd65b92f62d3e365b807c9',
+                        credential: 'uWdWNmkhvyqTEEaO'
+                    },
+                    {
+                        urls: 'turns:global.relay.metered.ca:443?transport=tcp',
+                        username: 'e8dd65b92f62d3e365b807c9',
+                        credential: 'uWdWNmkhvyqTEEaO'
+                    }
+                ];
 
-            peer = new Peer(ROOM_PREFIX + roomCode, { config: { iceServers } });
+            peer = new Peer(ROOM_PREFIX + roomCode, {
+                debug: 0,
+                config: {
+                    iceServers,
+                    iceCandidatePoolSize: 10
+                }
+            });
+
 
             peer.on('open', () => {
                 players = [{
@@ -8217,7 +8262,7 @@ function sortBySeries() {
             });
         };
 
-               window.joinOnlineRoom = function (forcedCode) {
+                       window.joinOnlineRoom = function (forcedCode) {
             if (typeof Peer === 'undefined') { alert('PeerJS yüklenemedi.'); return; }
             const inputEl = document.getElementById('join-code-input');
             const code = String(
@@ -8229,41 +8274,117 @@ function sortBySeries() {
             ).trim().toUpperCase();
             if (code.length < 4) { showToast?.('Lütfen 4 haneli oda kodunu gir.'); return; }
             if (inputEl && !inputEl.value) inputEl.value = code;
-            if (typeof cleanupPeer === 'function') cleanupPeer();
+            if (typeof cleanupPeer === 'function') cleanupPeer(true);
             resetLeftTakeTracker();
                        netMode = 'client';
             roomCode = code;
             try {
                 localStorage.setItem('okey101_last_room', code);
-                localStorage.setItem('okey101_active_room', code);
-                localStorage.setItem('okey101_active_at', String(Date.now()));
+                sessionStorage.setItem('okey101_active_room', code);
             } catch (_) {}
 
 
             const myName = typeof getPlayerNameInput === 'function' ? getPlayerNameInput() : 'Oyuncu';
             const statusEl = document.getElementById('lobby-status-text');
-            if (statusEl) statusEl.innerText = `${roomCode} odasına bağlanılıyor...`;
-            peer = new Peer({ config: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }] } });
+            if (statusEl) statusEl.innerText = `\${roomCode} odasına bağlanılıyor...`;
+
+            const iceServers = (typeof window.getPeerIceServers === 'function')
+                ? window.getPeerIceServers()
+                : [
+                    { urls: 'stun:https://google.com' },
+                    { urls: 'stun:https://google.com' },
+                    { urls: 'stun:stun.relay.metered.ca:80' },
+                    {
+                        urls: 'turn:global.relay.metered.ca:80',
+                        username: 'e8dd65b92f62d3e365b807c9',
+                        credential: 'uWdWNmkhvyqTEEaO'
+                    },
+                    {
+                        urls: 'turn:global.relay.metered.ca:80?transport=tcp',
+                        username: 'e8dd65b92f62d3e365b807c9',
+                        credential: 'uWdWNmkhvyqTEEaO'
+                    },
+                    {
+                        urls: 'turn:global.relay.metered.ca:443',
+                        username: 'e8dd65b92f62d3e365b807c9',
+                        credential: 'uWdWNmkhvyqTEEaO'
+                    },
+                    {
+                        urls: 'turns:global.relay.metered.ca:443?transport=tcp',
+                        username: 'e8dd65b92f62d3e365b807c9',
+                        credential: 'uWdWNmkhvyqTEEaO'
+                    }
+                ];
+
+            peer = new Peer({
+                debug: 0,
+                config: {
+                    iceServers,
+                    iceCandidatePoolSize: 10
+                }
+            });
+
+            let connectWatchTimer = setTimeout(() => {
+                if ((!hostConn || !hostConn.open) && netMode === 'client' && roomCode === code) {
+                    if (statusEl) statusEl.innerText = 'Ağ tüneli yeniden deneniyor...';
+                    window.joinOnlineRoom(code);
+                }
+            }, 8500);
+
             peer.on('open', () => {
-                hostConn = peer.connect(ROOM_PREFIX + roomCode, { reliable: true });
-                hostConn.on('open', () => hostConn.send({ type: 'JOIN', name: myName }));
+                hostConn = peer.connect(ROOM_PREFIX + code, {
+                    reliable: true,
+                    serialization: 'json'
+                });
+                hostConn.on('open', () => {
+                    clearTimeout(connectWatchTimer);
+                    hostConn.send({ type: 'JOIN', name: myName });
+                });
                 hostConn.on('data', (msg) => handleClientReceivedMessage?.(msg));
-                                                hostConn.on('close', () => {
+                hostConn.on('close', () => {
+                    clearTimeout(connectWatchTimer);
                     if (document.hidden) {
                         window.__needsSilentReconnect = true;
                         return;
                     }
                     showToast?.('Bağlantı yenileniyor...');
-                    setTimeout(() => { if (netMode === 'client' && roomCode) window.joinOnlineRoom(); }, 1500);
+                    setTimeout(() => { if (netMode === 'client' && roomCode) window.joinOnlineRoom(roomCode); }, 1500);
                 });
             });
-            peer.on('call', (call) => handleIncomingVoiceCall?.(call));
-            peer.on('error', (err) => { if (statusEl) statusEl.innerText = 'Odaya bağlanılamadı: ' + err.type; });
+                       peer.on('call', (call) => handleIncomingVoiceCall?.(call));
+            peer.on('error', (err) => {
+                clearTimeout(connectWatchTimer);
+                if (err.type === 'peer-unavailable') {
+                    netMode = 'solo';
+                    roomCode = '';
+                    cleanupPeer(false);
+                    if (statusEl) statusEl.innerText = 'Oda kapatılmış veya bulunamadı.';
+                    showToast?.('Oda kurucusu oyunu kapattı.');
+                    toggleLobbyModal?.(true);
+                    return;
+                }
+                if (statusEl) statusEl.innerText = 'Odaya bağlanılamadı: ' + err.type;
+                if (err.type === 'network' || err.type === 'disconnected' || err.type === 'server-error') {
+                    setTimeout(() => { if (netMode === 'client' && roomCode) window.joinOnlineRoom(roomCode); }, 2000);
+                }
+            });
         };
 
-                      if (!window.__mabedClientVisibilityBound) {
+        if (!window.__mabedHostUnloadBound) {
+            window.__mabedHostUnloadBound = true;
+            window.addEventListener('beforeunload', () => {
+                if (netMode === 'host' && clientConns) {
+                    Object.values(clientConns).forEach(c => {
+                        try { c.send({ type: 'ROOM_CLOSED' }); } catch (_) {}
+                    });
+                }
+            });
+        }
+
+
+        if (!window.__mabedClientVisibilityBound) {
             window.__mabedClientVisibilityBound = true;
-                        const autoRejoinOnReturn = () => {
+            const autoRejoinOnReturn = () => {
                 const savedRoom = (roomCode || localStorage.getItem('okey101_last_room') || '').trim().toUpperCase();
                 if (document.hidden || netMode !== 'client' || savedRoom.length < 4) return;
                 unlockTurnAudio();
@@ -8294,11 +8415,12 @@ function sortBySeries() {
                 }, 1000);
             };
 
-                       document.addEventListener('visibilitychange', autoRejoinOnReturn);
+            document.addEventListener('visibilitychange', autoRejoinOnReturn);
             window.addEventListener('focus', autoRejoinOnReturn);
         }
 
         if (typeof createRackSlots === 'function') createRackSlots();
+
 
 
     </script>
