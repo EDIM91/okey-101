@@ -4058,11 +4058,14 @@ function handleHostReceivedMessage(conn, msg) {
             return bot.openedByPairs ? sum * 2 : sum;
         }
 
-        function triggerRoundEndPenalties(winnerSeatIdx, bannerToast, winnerLabel, finishCtx = null) {
+                function triggerRoundEndPenalties(winnerSeatIdx, bannerToast, winnerLabel, finishCtx = null) {
             if (netMode !== 'host') return;
+            if (window.__isCurrentHandFinished) return;
+            window.__isCurrentHandFinished = true;
             const expectedSeats = players
                 .filter(p => p.seatIndex !== winnerSeatIdx)
                 .map(p => p.seatIndex);
+
 
             if (expectedSeats.length === 0) {
                 broadcastGameState(bannerToast, true, winnerLabel);
