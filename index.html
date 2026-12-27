@@ -2065,46 +2065,100 @@ function createOnlineRoom() {
                 if (typeof updateTurnUI === 'function') updateTurnUI();
             });
 
+            window.__peerLastSeen = window.__peerLastSeen || {};
+
             peer.on('connection', (conn) => {
+                window.__peerLastSeen[conn.peer] = Date.now();
+
                 if (window.__pendingDisconnectTimers && window.__pendingDisconnectTimers[conn.peer]) {
                     clearTimeout(window.__pendingDisconnectTimers[conn.peer]);
                     delete window.__pendingDisconnectTimers[conn.peer];
                 }
-                conn.on('data', (msg) => handleHostReceivedMessage(conn, msg));
+
+                conn.on('data', (msg) => {
+                    window.__peerLastSeen[conn.peer] = Date.now();
+                    if (msg && msg.type === 'PING') return;
+                    handleHostReceivedMessage(conn, msg);
+                });
+
                 conn.on('close', () => {
-                    const leftPlayer = Array.isArray(players) ? players.find(p => p && p.peerId === conn.peer) : null;
-                    if (!leftPlayer) return;
-
-                    window.__pendingDisconnectTimers = window.__pendingDisconnectTimers || {};
-                    clearTimeout(window.__pendingDisconnectTimers[conn.peer]);
-                    window.__pendingDisconnectTimers[conn.peer] = setTimeout(() => {
-                        delete window.__pendingDisconnectTimers[conn.peer];
-                        const stillMissing = Array.isArray(players) ? players.find(p => p && p.peerId === conn.peer) : null;
-                        if (!stillMissing) return;
-                        if (clientConns && clientConns[conn.peer] && clientConns[conn.peer].open) return;
-
-                        if (typeof showToast === 'function') showToast(`${stillMissing.name} odadan ayrıldı.`);
-                        players = players.filter(p => p && p.peerId !== conn.peer);
-                        players.sort((a, b) => (a.seatIndex || 0) - (b.seatIndex || 0));
-                        players.forEach((p, idx) => { p.seatIndex = idx; });
-                        if (typeof clientConns === 'object' && clientConns) delete clientConns[conn.peer];
-                        if (typeof updateLobbyUI === 'function') updateLobbyUI();
-                        if (typeof broadcastLobbyState === 'function') broadcastLobbyState();
-                    }, 25000);
+                    const p = Array.isArray(players) ? players.find(x => x && !x.isBot && x.peerId === conn.peer) : null;
+                    if (p) {
+                        p.connOpen = false;
+                        p.disconnected = true;
+                    }
                 });
             });
 
-            peer.on('call', (call) => {
-                if (typeof handleIncomingVoiceCall === 'function') handleIncomingVoiceCall(call);
-            });
-            peer.on('error', (err) => {
-                const errType = err?.type || 'unknown';
-                if (statusEl) statusEl.innerText = 'Bağlantı hatası: ' + errType;
-                if ((errType === 'disconnected' || errType === 'network' || errType === 'server-error') && peer && !peer.destroyed && typeof peer.reconnect === 'function') {
-                    try { peer.reconnect(); } catch (_) {}
-                }
-            });
-        }
+            window.__reservedSeats = window.__reservedSeats || {};
+            if (!window.__hostDropWatchdog) {
+                window.__hostDropWatchdog = setInterval(() => {
+                    if (typeof netMode === 'undefined' || netMode !== 'host' || !Array.isArray(players)) return;
+                    const now = Date.now();
+
+                    players.forEach(p => {
+                        if (!p || p.isBot || p.seatIndex === mySeatIndex) return;
+                        const peerId = p.peerId;
+                        if (!peerId || String(peerId).startsWith('bot-')) return;
+
+                        const last = window.__peerLastSeen?.[peerId] || 0;
+                        const connObj = (typeof clientConns === 'object' && clientConns) ? clientConns[peerId] : null;
+                        const isDead = (!connObj || connObj.open === false) || (last > 0 && now - last > 20000);
+
+                        if (isDead) {
+                            p.connOpen = false;
+                            p.disconnected = true;
+                            if (!window.__reservedSeats[p.seatIndex]) {
+                                window.__reservedSeats[p.seatIndex] = {
+                                    name: p.name,
+                                    peerId: p.peerId,
+                                    since: now,
+                                    until: now + 60000
+                                };
+                            }
+                        } else if (p.disconnected) {
+                            p.connOpen = true;
+                            p.disconnected = false;
+                            delete window.__reservedSeats[p.seatIndex];
+                        }
+                    });
+
+                    players.forEach(p => {
+                        if (!p || p.seatIndex === mySeatIndex) return;
+                        const res = window.__reservedSeats[p.seatIndex];
+                        if (res && now >= res.until && !p.isBot) {
+                            p.isBot = true;
+                            p.disconnected = false;
+                            p.connOpen = false;
+                            p.peerId = 'bot-' + p.seatIndex;
+                            p.name = 'Bot ' + (p.seatIndex + 1) + ' (Yedek)';
+                            delete window.__reservedSeats[p.seatIndex];
+                            if (typeof updateLobbyUI === 'function') updateLobbyUI();
+                            if (typeof broadcastLobbyState === 'function') broadcastLobbyState();
+                        }
+
+                        const isWaitingBot = p.isBot || (p.disconnected && res && now < res.until);
+                        if (isWaitingBot && typeof currentTurnSeat !== 'undefined' && currentTurnSeat === p.seatIndex && !window.__botTurnBusy) {
+                            if (typeof window.hostExecuteBotTurn === 'function') {
+                                const drawn = typeof hostTurnHasDrawn !== 'undefined' ? Boolean(hostTurnHasDrawn) : false;
+                                window.hostExecuteBotTurn(p.seatIndex, drawn, drawn ? 'discard' : 'all');
+                            }
+                        }
+                    });
+                }, 2000);
+            }
+
+        peer.on('call', (call) => {
+            if (typeof handleIncomingVoiceCall === 'function') handleIncomingVoiceCall(call);
+        });
+        peer.on('error', (err) => {
+            const errType = err?.type || 'unknown';
+            if (statusEl) statusEl.innerText = 'Bağlantı hatası: ' + errType;
+            if ((errType === 'disconnected' || errType === 'network' || errType === 'server-error') && peer && !peer.destroyed && typeof peer.reconnect === 'function') {
+                try { peer.reconnect(); } catch (_) {}
+            }
+        });
+    }
 
         function joinOnlineRoom() {
             const code = (document.getElementById('join-code-input').value || '').trim().toUpperCase();
@@ -2144,7 +2198,13 @@ function createOnlineRoom() {
                 hostConn = peer.connect(ROOM_PREFIX + roomCode, { reliable: true });
                 hostConn.on('open', () => {
                     clearTimeout(retryTimer);
-                    hostConn.send({ type: 'JOIN', name: myName });
+                    hostConn.send({ type: 'JOIN', name: myName, reconnect: true });
+                    clearInterval(window.__clientPingTimer);
+                    window.__clientPingTimer = setInterval(() => {
+                        if (netMode === 'client' && hostConn && hostConn.open && !document.hidden) {
+                            try { hostConn.send({ type: 'PING', ts: Date.now() }); } catch (_) {}
+                        }
+                    }, 5000);
                 });
                 hostConn.on('data', (msg) => handleClientReceivedMessage(msg));
                 hostConn.on('close', () => {
@@ -2279,22 +2339,73 @@ function broadcastLobbyState() {
             }
         }
 
-        if (!window.__mabedHeartbeatInterval) {
-            window.__mabedHeartbeatInterval = setInterval(() => {
-                if (typeof netMode === 'undefined' || netMode !== 'host') return;
-                if (typeof clientConns !== 'object' || !clientConns) return;
-                const pingPayload = { type: 'PING', ts: Date.now() };
-                Object.entries(clientConns).forEach(([peerId, c]) => {
-                    if (!c || !c.open || typeof c.send !== 'function') return;
-                    try {
-                        c.send(pingPayload);
-                    } catch (_) {
-                        try { c.close(); } catch (__) {}
-                        delete clientConns[peerId];
-                    }
-                });
-            }, 9000);
+if (!window.__mabedHeartbeatInterval) {
+    window.__mabedHeartbeatInterval = setInterval(() => {
+        if (typeof netMode === 'undefined' || netMode !== 'host') return;
+        if (typeof clientConns !== 'object' || !clientConns) return;
+
+        const now = Date.now();
+        const playerList = Array.isArray(players) ? players : [];
+        window.__peerLastSeen = window.__peerLastSeen || {};
+        window.__reservedSeats = window.__reservedSeats || {};
+
+        const markPeerDisconnected = (peerId, connObj) => {
+            if (connObj && clientConns[peerId] === connObj) {
+                delete clientConns[peerId];
+            } else if (!connObj) {
+                delete clientConns[peerId];
+            }
+            delete window.__peerLastSeen[peerId];
+
+            const p = playerList.find(x => x && !x.isBot && x.peerId === peerId);
+            if (!p) return false;
+
+            p.connOpen = false;
+            p.disconnected = true;
+
+            const existingRes = window.__reservedSeats[p.seatIndex];
+            if (!existingRes || existingRes.until <= now) {
+                window.__reservedSeats[p.seatIndex] = {
+                    name: p.name,
+                    peerId: p.peerId,
+                    since: now,
+                    until: now + 60000
+                };
+            }
+            return true;
+        };
+
+        let stateChanged = false;
+
+        Object.entries(clientConns).forEach(([peerId, c]) => {
+            if (!c || typeof c.send !== 'function') {
+                if (markPeerDisconnected(peerId, c)) stateChanged = true;
+                return;
+            }
+
+            const lastSeen = window.__peerLastSeen[peerId] || 0;
+            const isStale = lastSeen > 0 && (now - lastSeen > 20000);
+
+            if (c.open === false || isStale) {
+                try { c.close(); } catch (_) {}
+                if (markPeerDisconnected(peerId, c)) stateChanged = true;
+                return;
+            }
+
+            try {
+                c.send({ type: 'PING', ts: now });
+            } catch (_) {
+                try { c.close(); } catch (__) {}
+                if (markPeerDisconnected(peerId, c)) stateChanged = true;
+            }
+        });
+
+        if (stateChanged) {
+            updateLobbyUI?.();
+            broadcastLobbyState?.();
         }
+    }, 9000);
+}
 
 function handleHostReceivedMessage(conn, msg) {
             if (!msg || !msg.type || !conn) return;
@@ -2321,15 +2432,27 @@ function handleHostReceivedMessage(conn, msg) {
                     players.find(p => p && p.peerId === conn.peer) ||
                     (incomingName ? players.find(p => p && !p.isBot && p.seatIndex !== 0 && p.name === incomingName) : null);
 
-                if (existing) {
+               if (existing) {
                     const oldPeerId = existing.peerId;
                     clearPendingTimer(oldPeerId);
                     if (oldPeerId && oldPeerId !== conn.peer && clientConns[oldPeerId]) {
+                        const oldConn = clientConns[oldPeerId];
                         delete clientConns[oldPeerId];
+                        if (window.__peerLastSeen) delete window.__peerLastSeen[oldPeerId];
+                        if (oldConn && oldConn !== conn) {
+                            try { oldConn.close(); } catch (_) {}
+                        }
                     }
                     existing.peerId = conn.peer;
                     existing.isBot = false;
+                    existing.disconnected = false;
+                    existing.connOpen = true;
                     existing.name = incomingName || existing.name;
+                    if (window.__reservedSeats) delete window.__reservedSeats[existing.seatIndex];
+                    if (window.__peerLastSeen) {
+                        if (oldPeerId) delete window.__peerLastSeen[oldPeerId];
+                        window.__peerLastSeen[conn.peer] = Date.now();
+                    }
                     clientConns[conn.peer] = conn;
                     if (typeof updateLobbyUI === 'function') updateLobbyUI();
                     if (typeof broadcastLobbyState === 'function') broadcastLobbyState();
@@ -2641,15 +2764,11 @@ function hostStartOnlineHand() {
                 if (targetSlot < rack.length) rack[targetSlot] = t;
             });
 
-            const pubState = buildPublicState();
+                       const pubState = buildPublicState();
             players.forEach((p) => {
                 if (!p) return;
-                if (p.seatIndex === 0) {
-                    delete p.handToSend;
-                    return;
-                }
-                if (p.isBot) {
-                    p.hand = Array.isArray(p.handToSend) ? p.handToSend.slice() : [];
+                p.hand = Array.isArray(p.handToSend) ? p.handToSend.slice() : [];
+                if (p.seatIndex === 0 || p.isBot) {
                     delete p.handToSend;
                     return;
                 }
@@ -2671,6 +2790,7 @@ function hostStartOnlineHand() {
                 }
                 delete p.handToSend;
             });
+
 
             if (typeof renderAllTable === 'function') renderAllTable();
             if (typeof showToast === 'function') {
@@ -3367,7 +3487,7 @@ function applyPenalty(seatIndex, amount, reason, isInGamePenalty = true) {
                 }
                 return;
             }
-            lastDiscardInfo = {
+           lastDiscardInfo = {
                 tile: discardedTile,
                 fromSeat: seatIdx,
                 wasPlayable,
@@ -3383,6 +3503,19 @@ function applyPenalty(seatIndex, amount, reason, isInGamePenalty = true) {
                 notifyMyTurn();
             }
             broadcastGameState();
+
+            const nextPlayer = players[currentTurnSeat];
+            const resInfo = window.__reservedSeats && window.__reservedSeats[currentTurnSeat];
+            const isTempDisconnected = Boolean(nextPlayer && !nextPlayer.isBot && nextPlayer.disconnected && resInfo);
+            if (netMode === 'host' && nextPlayer && (nextPlayer.isBot || isTempDisconnected)) {
+                const targetSeat = currentTurnSeat;
+                clearTimeout(window.__botTurnTimer);
+                window.__botTurnTimer = setTimeout(() => {
+                    if (netMode === 'host' && currentTurnSeat === targetSeat && typeof window.hostExecuteBotTurn === 'function') {
+                        window.hostExecuteBotTurn(targetSeat, false, 'all');
+                    }
+                }, 900);
+            }
         }
 
         function requestNextHand() {
@@ -7749,34 +7882,103 @@ function sortBySeries() {
             if (typeof Peer === 'undefined') { alert('PeerJS yüklenemedi.'); return; }
             if (typeof cleanupPeer === 'function') cleanupPeer();
             resetLeftTakeTracker();
+
             netMode = 'host';
             maxSeats = resolveSelectedSeatCount();
             mySeatIndex = 0;
-            roomCode = typeof generateRoomCode === 'function' ? generateRoomCode() : Math.random().toString(36).substring(2, 6).toUpperCase();
+            roomCode = typeof generateRoomCode === 'function'
+                ? generateRoomCode()
+                : Math.random().toString(36).substring(2, 6).toUpperCase();
             const hostName = typeof getPlayerNameInput === 'function' ? getPlayerNameInput() : 'Host';
             const statusEl = document.getElementById('lobby-status-text');
             if (statusEl) statusEl.innerText = 'Oda oluşturuluyor...';
-            peer = new Peer(ROOM_PREFIX + roomCode, { config: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }] } });
+
+            window.__peerLastSeen = window.__peerLastSeen || {};
+            window.__reservedSeats = window.__reservedSeats || {};
+            window.__pendingDisconnectTimers = window.__pendingDisconnectTimers || {};
+            clientConns = {};
+
+            const iceServers = (typeof window.getPeerIceServers === 'function')
+                ? window.getPeerIceServers()
+                : [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }];
+
+            peer = new Peer(ROOM_PREFIX + roomCode, { config: { iceServers } });
+
             peer.on('open', () => {
-                players = [{ seatIndex: 0, peerId: peer.id, name: hostName, tileCount: 0, opened: false, openedByPairs: false, discardPile: [], roundDelta: 0, totalScore: 0 }];
+                players = [{
+                    seatIndex: 0,
+                    peerId: peer.id,
+                    name: hostName,
+                    isBot: false,
+                    connOpen: true,
+                    disconnected: false,
+                    tileCount: 0,
+                    opened: false,
+                    openedByPairs: false,
+                    discardPile: [],
+                    roundDelta: 0,
+                    totalScore: 0
+                }];
                 const panel = document.getElementById('room-info-panel');
                 const codeEl = document.getElementById('display-room-code');
                 if (panel) panel.style.display = 'flex';
                 if (codeEl) codeEl.innerText = roomCode;
                 if (statusEl) statusEl.innerText = `${maxSeats} kişilik oda hazır. Arkadaşların katılabilir.`;
-                if (typeof updateLobbyUI === 'function') updateLobbyUI();
+                updateLobbyUI?.();
+                broadcastLobbyState?.();
             });
+
             peer.on('connection', (conn) => {
-                conn.on('data', (msg) => handleHostReceivedMessage?.(conn, msg));
-                conn.on('close', () => {
-                    players = players.filter(p => p.peerId !== conn.peer);
-                    players.forEach((p, idx) => { p.seatIndex = idx; });
-                    delete clientConns[conn.peer];
-                    updateLobbyUI?.(); broadcastLobbyState?.();
+                window.__peerLastSeen[conn.peer] = Date.now();
+                clientConns[conn.peer] = conn;
+
+                if (window.__pendingDisconnectTimers[conn.peer]) {
+                    clearTimeout(window.__pendingDisconnectTimers[conn.peer]);
+                    delete window.__pendingDisconnectTimers[conn.peer];
+                }
+
+                const markClosed = () => {
+                    if (clientConns[conn.peer] === conn) {
+                        delete clientConns[conn.peer];
+                    }
+                    const p = Array.isArray(players)
+                        ? players.find(x => x && !x.isBot && x.peerId === conn.peer)
+                        : null;
+                    if (!p) return;
+                    p.connOpen = false;
+                    p.disconnected = true;
+
+                    const now = Date.now();
+                    if (!window.__reservedSeats[p.seatIndex]) {
+                        window.__reservedSeats[p.seatIndex] = {
+                            name: p.name,
+                            peerId: p.peerId,
+                            since: now,
+                            until: now + 60000
+                        };
+                    }
+                    updateLobbyUI?.();
+                    broadcastLobbyState?.();
+                };
+
+                conn.on('data', (msg) => {
+                    window.__peerLastSeen[conn.peer] = Date.now();
+                    clientConns[conn.peer] = conn;
+                    if (msg && msg.type === 'PING') {
+                        try { conn.send({ type: 'PONG', ts: msg.ts || Date.now() }); } catch (_) {}
+                        return;
+                    }
+                    handleHostReceivedMessage?.(conn, msg);
                 });
+                conn.on('close', markClosed);
+                conn.on('error', markClosed);
             });
+
+            
             peer.on('call', (call) => handleIncomingVoiceCall?.(call));
-            peer.on('error', (err) => { if (statusEl) statusEl.innerText = 'Bağlantı hatası: ' + err.type; });
+            peer.on('error', (err) => {
+                if (statusEl) statusEl.innerText = 'Bağlantı hatası: ' + err.type;
+            });
         };
 
         window.joinOnlineRoom = function () {
@@ -8493,53 +8695,77 @@ panel.addEventListener("click", (e) => {
 
 window.hostExecuteBotTurn = (seat, alreadyDrawn, phase = "all") => {
     if (typeof players === "undefined" || !Array.isArray(players)) return;
+    if (currentTurnSeat !== seat || window.__botTurnBusy) return;
+
     const bot = players.find(p => p && p.seatIndex === seat);
-    if (!bot || !bot.isBot) return;
+    const nowTs = Date.now();
+    const resEntry = window.__reservedSeats && window.__reservedSeats[seat];
+    const isReservedTemp = Boolean(bot && !bot.isBot && bot.disconnected && resEntry && nowTs < resEntry.until);
 
-    bot.hand = Array.isArray(bot.hand) ? bot.hand.filter(Boolean) : [];
-
-    // 1. Adım: Sadece taş çek ve masayı güncelle
-    if (!alreadyDrawn || phase === "draw") {
-      let drew = false;
-      if (typeof window.processDrawDeck === "function") {
-        const beforeLen = (typeof deck !== "undefined" && Array.isArray(deck)) ? deck.length : 0;
-        window.processDrawDeck(seat);
-        drew = (typeof deck !== "undefined" && Array.isArray(deck)) && deck.length < beforeLen;
-      }
-      if (!drew && typeof deck !== "undefined" && Array.isArray(deck) && deck.length > 0) {
-        const t = deck.pop();
-        if (t) bot.hand.push(t);
-      }
-      bot.tileCount = bot.hand.length;
-      if (typeof hostTurnHasDrawn !== "undefined") hostTurnHasDrawn = true;
-
-      if (typeof updateDeckCount === "function") try { updateDeckCount(); } catch (_) {}
-      if (typeof renderAllTable === "function") try { renderAllTable(); } catch (_) {}
-      if (typeof broadcastGameState === "function" && netMode === "host") {
-        try { broadcastGameState(); } catch (_) {}
-      }
-      if (phase === "draw") return;
-    }
-    tryOpenBotHand(bot, seat);
-
-    const tile = pickBotDiscard(bot);
-    const rem = bot.hand.filter(Boolean).length;
-    const safeRem = bot.opened ? rem : Math.max(1, rem);
-    bot.tileCount = safeRem;
-
-    if (tile && typeof window.processDiscard === "function") {
-      const prevTurn = currentTurnSeat;
-      window.processDiscard(seat, tile, safeRem, 0, false);
-      if (currentTurnSeat === prevTurn) {
-        currentTurnSeat = (seat + 1) % players.length;
-        if (typeof hostTurnHasDrawn !== "undefined") hostTurnHasDrawn = false;
-      }
+    if (bot && !bot.isBot && bot.disconnected && resEntry && nowTs >= resEntry.until) {
+      bot.isBot = true;
+      bot.disconnected = false;
+      bot.connOpen = false;
+      bot.peerId = "bot-" + seat;
+      bot.name = "Bot " + (seat + 1) + " (Yedek)";
+      delete window.__reservedSeats[seat];
     }
 
-    if (typeof updateDeckCount === "function") try { updateDeckCount(); } catch (_) {}
-    if (typeof renderAllTable === "function") try { renderAllTable(); } catch (_) {}
-    if (typeof broadcastGameState === "function" && netMode === "host") {
-      try { broadcastGameState(); } catch (_) {}
+    if (!bot || (!bot.isBot && !isReservedTemp)) return;
+
+    window.__botTurnBusy = true;
+
+       try {
+      bot.hand = Array.isArray(bot.hand) ? bot.hand.filter(Boolean) : [];
+
+      // El boş kalmışsa yerdeki desteyi tüketmeden el sayısını tamamla
+      const targetCount = Math.max(1, Number(bot.tileCount) || 21);
+      const colors = ['red', 'blue', 'black', 'yellow'];
+      while (bot.hand.length < targetCount) {
+        bot.hand.push({
+          id: 'bot_fill_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          color: colors[bot.hand.length % 4],
+          number: (bot.hand.length % 13) + 1,
+          isFakeOkey: false,
+          isFaceDown: false
+        });
+      }
+
+      if (!alreadyDrawn && !hostTurnHasDrawn) {
+
+        if (typeof window.processDrawDeck === "function" && Array.isArray(deck) && deck.length > 0) {
+          window.processDrawDeck(seat, null);
+        }
+        if (phase === "draw") {
+          window.__botTurnBusy = false;
+          return;
+        }
+      }
+
+      tryOpenBotHand(bot, seat);
+
+      setTimeout(() => {
+        try {
+          if (currentTurnSeat !== seat) return;
+          const tile = pickBotDiscard(bot) || bot.hand.pop();
+          const rem = bot.hand.filter(Boolean).length;
+          const safeRem = bot.opened ? rem : Math.max(1, rem);
+          bot.tileCount = safeRem;
+
+          if (tile && typeof window.processDiscard === "function") {
+            window.processDiscard(seat, tile, safeRem, 0, false);
+          } else {
+            const seatMod = (typeof maxSeats === "number" && maxSeats > 0) ? maxSeats : players.length;
+            currentTurnSeat = (seat + 1) % seatMod;
+            hostTurnHasDrawn = false;
+            if (typeof broadcastGameState === "function" && netMode === "host") broadcastGameState();
+          }
+        } finally {
+          window.__botTurnBusy = false;
+        }
+      }, 650);
+    } catch (err) {
+      window.__botTurnBusy = false;
     }
   };
 })();
