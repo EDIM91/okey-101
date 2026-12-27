@@ -2682,41 +2682,64 @@ function handleHostReceivedMessage(conn, msg) {
                 return;
             }
 
-            if (msg.type === 'DEAL_HAND') {
+                        if (msg.type === 'DEAL_HAND') {
                 toggleLobbyModal(false);
                 closeScoreboard();
                 maxSeats = msg.maxSeats;
                 isKatlamali = msg.isKatlamali;
                 isCezali = msg.isCezali !== false;
+
+                const isSameHand = Boolean(
+                    indicatorTile && msg.indicatorTile &&
+                    indicatorTile.id === msg.indicatorTile.id &&
+                    Array.isArray(rack) && rack.some(Boolean)
+                );
+
                 indicatorTile = msg.indicatorTile;
                 okeyTile = msg.okeyTile;
                 currentTurnSeat = msg.currentTurnSeat;
-                currentMinSeriesThreshold = 101;
-                currentMinPairsThreshold = 5;
-                lastOpenerText = '';
-                penaltyHistory = [];
-                tableMelds = [];
-                hasPlayerOpened = false;
-                openedByPairs = false;
-                indicatorBonusClaimed = false;
-                penaltyScore = 0;
-                tookFromLeftTile = null;
-                turnLayOffCounts = {};
-                hasDrawnThisTurn = (mySeatIndex === currentTurnSeat);
-                window.__v30OpeningSnapshot = {};
 
-                createRackSlots();
-                rack.fill(null);
-                msg.hand.forEach((t, i) => {
-                    const targetSlot = i < 11 ? i : (15 + (i - 11));
-                    rack[targetSlot] = t;
-                });
+                if (!isSameHand) {
+                    currentMinSeriesThreshold = 101;
+                    currentMinPairsThreshold = 5;
+                    lastOpenerText = '';
+                    penaltyHistory = [];
+                    tableMelds = [];
+                    hasPlayerOpened = false;
+                    openedByPairs = false;
+                    indicatorBonusClaimed = false;
+                    penaltyScore = 0;
+                    tookFromLeftTile = null;
+                    turnLayOffCounts = {};
+                    hasDrawnThisTurn = (mySeatIndex === currentTurnSeat);
+                    window.__v30OpeningSnapshot = {};
+
+                    createRackSlots();
+                    rack.fill(null);
+                    msg.hand.forEach((t, i) => {
+                        const targetSlot = i < 11 ? i : (15 + (i - 11));
+                        rack[targetSlot] = t;
+                    });
+                }
 
                 syncPublicState(msg.publicState);
+
+                // Sayfa tamamen yenilendiyse bile masadaki kendi perlerinden açmış olduğunu geri yükle
+                const mePub = msg.publicState?.players?.[mySeatIndex];
+                if (mePub?.opened) {
+                    hasPlayerOpened = true;
+                    openedByPairs = !!mePub.openedByPairs;
+                }
+
                 renderAllTable();
-                showToast(`Yeni el başladı! Okey: ${getColorName(okeyTile.color)} ${okeyTile.number}`);
+                if (!isSameHand) {
+                    showToast(`Yeni el başladı! Okey: ${getColorName(okeyTile.color)} ${okeyTile.number}`);
+                } else {
+                    showToast('Masaya yeniden bağlandın!');
+                }
                 return;
             }
+
 
             if (msg.type === 'DRAWN_TILE') {
                 const drawn = msg.tile;
@@ -3250,8 +3273,15 @@ function applyPenalty(seatIndex, amount, reason, isInGamePenalty = true) {
                 tableMelds.push(m);
             });
 
-            p.opened = true;
+                                   p.opened = true;
             p.tileCount = tileCountAfter;
+            if (Array.isArray(p.hand) && Array.isArray(melds)) {
+                const usedIds = new Set();
+                melds.forEach(m => (m.tiles || []).forEach(t => { if (t && t.id) usedIds.add(t.id); }));
+                p.hand = p.hand.filter(t => t && !usedIds.has(t.id));
+            }
+
+
 
             let toastMsg = `${p.name} masaya per indirdi.`;
             if (modeUsed === 'pair') {
@@ -3504,10 +3534,14 @@ function applyPenalty(seatIndex, amount, reason, isInGamePenalty = true) {
                 (!OKEY101_RULES.playableIgnorePairOpeners || !p?.openedByPairs);
             const wasPlayable = !wasOkey && canCheckPlayable && isTilePlayableOnTable(discardedTile);
 
-            p.discardPile.push(discardedTile);
+                        p.discardPile.push(discardedTile);
+            if (Array.isArray(p.hand) && discardedTile && discardedTile.id) {
+                p.hand = p.hand.filter(t => t && t.id !== discardedTile.id);
+            }
             if (typeof playTileDiscardSound === 'function') {
                 playTileDiscardSound();
             }
+
             if (p && p.isBot && Array.isArray(p.hand) && discardedTile) {
                 const idx = p.hand.findIndex(t => t && (
                     (discardedTile.id && t.id === discardedTile.id) ||
