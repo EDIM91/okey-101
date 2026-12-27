@@ -1650,10 +1650,14 @@
 
             <div class="modal-row">
                 <input type="text" id="player-name-input" class="modal-input" placeholder=" ( Adını yaz ) " maxlength="14">
-                <select id="seat-count-select" class="modal-input" style="max-width:125px;">
-                    <option value="3">3 Kişilik Masa</option>
-                    <option value="4" selected>4 Kişilik Masa</option>
+                                <select id="seat-count-select" class="modal-input" style="max-width:145px;">
+                    <option value="4p_0b" data-seats="4" data-bots="0" selected>4 Kişi (Botsuz)</option>
+                    <option value="3p_0b" data-seats="3" data-bots="0">3 Kişi (Botsuz)</option>
+                    <option value="3p_1b" data-seats="4" data-bots="1">3 Kişi + 1 Bot</option>
+                    <option value="2p_2b" data-seats="4" data-bots="2">2 Kişi + 2 Bot</option>
+                    <option value="1p_3b" data-seats="4" data-bots="3">1 Kişi + 3 Bot</option>
                 </select>
+
             </div>
 
             <div class="modal-row">
@@ -2137,7 +2141,7 @@ function createOnlineRoom() {
                             if (typeof broadcastLobbyState === 'function') broadcastLobbyState();
                         }
 
-                        const isWaitingBot = p.isBot || (p.disconnected && res && now < res.until);
+                        const isWaitingBot = Boolean(p.isBot);
                         if (isWaitingBot && typeof currentTurnSeat !== 'undefined' && currentTurnSeat === p.seatIndex && !window.__botTurnBusy) {
                             if (typeof window.hostExecuteBotTurn === 'function') {
                                 const drawn = typeof hostTurnHasDrawn !== 'undefined' ? Boolean(hostTurnHasDrawn) : false;
@@ -2206,8 +2210,8 @@ function createOnlineRoom() {
                         }
                     }, 5000);
                 });
-                hostConn.on('data', (msg) => handleClientReceivedMessage(msg));
-                hostConn.on('close', () => {
+               hostConn.on('close', () => {
+                    clearInterval(window.__clientPingTimer);
                     if (document.hidden) return;
                     showToast("Bağlantı koptu, yeniden bağlanılıyor...");
                     scheduleRetry(1500);
@@ -7878,13 +7882,20 @@ function sortBySeries() {
             if (typeof showToast === 'function') showToast('Tek kişilik pratik masası başlatıldı.');
         };
 
-        window.createOnlineRoom = function () {
+                window.createOnlineRoom = function () {
             if (typeof Peer === 'undefined') { alert('PeerJS yüklenemedi.'); return; }
             if (typeof cleanupPeer === 'function') cleanupPeer();
             resetLeftTakeTracker();
 
+            const sel = document.getElementById('seat-count-select');
+            const rawVal = sel ? sel.value : '4p_0b';
+            const opt = sel?.selectedOptions?.[0];
+            const seatsCount = Number(opt?.dataset?.seats || parseInt(rawVal, 10) || 4);
+            const botsCount = Number(opt?.dataset?.bots || 0);
+
+            window.__botCfg = { mode: rawVal, seats: seatsCount, bots: botsCount };
             netMode = 'host';
-            maxSeats = resolveSelectedSeatCount();
+            maxSeats = seatsCount;
             mySeatIndex = 0;
             roomCode = typeof generateRoomCode === 'function'
                 ? generateRoomCode()
@@ -7900,7 +7911,7 @@ function sortBySeries() {
 
             const iceServers = (typeof window.getPeerIceServers === 'function')
                 ? window.getPeerIceServers()
-                : [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }];
+                : [{ urls: 'stun:https://google.com' }, { urls: 'stun:https://google.com' }];
 
             peer = new Peer(ROOM_PREFIX + roomCode, { config: { iceServers } });
 
@@ -7923,10 +7934,12 @@ function sortBySeries() {
                 const codeEl = document.getElementById('display-room-code');
                 if (panel) panel.style.display = 'flex';
                 if (codeEl) codeEl.innerText = roomCode;
-                if (statusEl) statusEl.innerText = `${maxSeats} kişilik oda hazır. Arkadaşların katılabilir.`;
+                const botNote = botsCount > 0 ? ` (${botsCount} Botlu)` : '';
+                if (statusEl) statusEl.innerText = `${maxSeats} kişilik oda hazır${botNote}. Arkadaşların katılabilir.`;
                 updateLobbyUI?.();
                 broadcastLobbyState?.();
             });
+
 
             peer.on('connection', (conn) => {
                 window.__peerLastSeen[conn.peer] = Date.now();
@@ -8498,7 +8511,6 @@ panel.addEventListener("click", (e) => {
 })();
 </script>
 <!-- MABED_V15_LAB_LINK_END -->
-<script src="./mabed_v15_bots.js"></script>
 <script>
 (() => {
   const isOkeyTile = (t) => {
@@ -8693,7 +8705,7 @@ panel.addEventListener("click", (e) => {
     return bot.hand.splice(scored[0].idx, 1)[0];
   };
 
-window.hostExecuteBotTurn = (seat, alreadyDrawn, phase = "all") => {
+  window.hostExecuteBotTurn = (seat, alreadyDrawn, phase = "all") => {
     if (typeof players === "undefined" || !Array.isArray(players)) return;
     if (currentTurnSeat !== seat || window.__botTurnBusy) return;
 
@@ -8715,24 +8727,26 @@ window.hostExecuteBotTurn = (seat, alreadyDrawn, phase = "all") => {
 
     window.__botTurnBusy = true;
 
-       try {
+    try {
       bot.hand = Array.isArray(bot.hand) ? bot.hand.filter(Boolean) : [];
 
-      // El boş kalmışsa yerdeki desteyi tüketmeden el sayısını tamamla
       const targetCount = Math.max(1, Number(bot.tileCount) || 21);
       const colors = ['red', 'blue', 'black', 'yellow'];
-      while (bot.hand.length < targetCount) {
+      let guard = 0;
+      while (bot.hand.length < targetCount && guard < 40) {
         bot.hand.push({
-          id: 'bot_fill_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-          color: colors[bot.hand.length % 4],
-          number: (bot.hand.length % 13) + 1,
+          id: 'bot_fill_' + Date.now() + '_' + guard,
+          color: colors[guard % 4],
+          number: (guard % 13) + 1,
           isFakeOkey: false,
-          isFaceDown: false
+          isFaceDown: false,
+          isFakeFill: true
         });
+        guard++;
       }
 
-      if (!alreadyDrawn && !hostTurnHasDrawn) {
-
+      const drawnNow = Boolean(alreadyDrawn) || (typeof hostTurnHasDrawn !== "undefined" && Boolean(hostTurnHasDrawn));
+      if (!drawnNow) {
         if (typeof window.processDrawDeck === "function" && Array.isArray(deck) && deck.length > 0) {
           window.processDrawDeck(seat, null);
         }
@@ -8742,32 +8756,70 @@ window.hostExecuteBotTurn = (seat, alreadyDrawn, phase = "all") => {
         }
       }
 
-      tryOpenBotHand(bot, seat);
+      if (typeof tryOpenBotHand === "function") {
+        try { tryOpenBotHand(bot, seat); } catch (_) {}
+      }
 
+      const scheduledSeat = seat;
       setTimeout(() => {
         try {
-          if (currentTurnSeat !== seat) return;
-          const tile = pickBotDiscard(bot) || bot.hand.pop();
-          const rem = bot.hand.filter(Boolean).length;
-          const safeRem = bot.opened ? rem : Math.max(1, rem);
-          bot.tileCount = safeRem;
+          if (typeof netMode === "undefined" || netMode !== "host") return;
+          if (typeof pendingRoundEnd !== "undefined" && pendingRoundEnd) return;
+          if (currentTurnSeat !== scheduledSeat) return;
 
-          if (tile && typeof window.processDiscard === "function") {
-            window.processDiscard(seat, tile, safeRem, 0, false);
-          } else {
-            const seatMod = (typeof maxSeats === "number" && maxSeats > 0) ? maxSeats : players.length;
-            currentTurnSeat = (seat + 1) % seatMod;
-            hostTurnHasDrawn = false;
-            if (typeof broadcastGameState === "function" && netMode === "host") broadcastGameState();
-          }
-        } finally {
-          window.__botTurnBusy = false;
-        }
-      }, 650);
-    } catch (err) {
-      window.__botTurnBusy = false;
-    }
-  };
+          const activeBot = Array.isArray(players)
+            ? players.find(p => p && p.seatIndex === scheduledSeat)
+            : null;
+          const nowInner = Date.now();
+          const resInner = window.__reservedSeats && window.__reservedSeats[scheduledSeat];
+          const isTempInner = Boolean(activeBot && !activeBot.isBot && activeBot.disconnected && resInner && nowInner < resInner.until);
+          if (!activeBot || (!activeBot.isBot && !isTempInner)) return;
+
+          activeBot.hand = Array.isArray(activeBot.hand) ? activeBot.hand.filter(Boolean) : [];
+          const tile = (typeof pickBotDiscard === "function" ? pickBotDiscard(activeBot) : null)
+            || activeBot.hand.pop();
+
+          if (tile && Array.isArray(activeBot.hand)) {
+   const idx = activeBot.hand.findIndex(t => t && (t === tile || (tile.id && t.id === tile.id)));
+if (idx >= 0) activeBot.hand.splice(idx, 1);
+}
+const rem = activeBot.hand.length;
+const safeRem = activeBot.opened ? rem : Math.max(1, rem);
+const remainingSum = activeBot.hand.reduce((sum, t) => sum + (Number(t?.number) || 0), 0);
+activeBot.tileCount = safeRem;
+if (tile && typeof window.processDiscard === "function") {
+window.processDiscard(scheduledSeat, tile, safeRem, remainingSum, false);
+} else {
+const seatMod = (typeof maxSeats === "number" && maxSeats > 0) ? maxSeats : players.length;
+if (seatMod > 0) currentTurnSeat = (scheduledSeat + 1) % seatMod;
+if (typeof hostTurnHasDrawn !== "undefined") hostTurnHasDrawn = false;
+if (typeof broadcastGameState === "function" && netMode === "host") broadcastGameState();
+}
+} finally {
+window.__botTurnBusy = false;
+}
+}, 650);
+} catch (err) {
+window.__botTurnBusy = false;
+}
+};
+if (!window.__mabedSingleFileBotLoop) {
+window.__mabedSingleFileBotLoop = setInterval(() => {
+if (typeof netMode === "undefined" || netMode !== "host") return;
+if (typeof players === "undefined" || !Array.isArray(players)) return;
+if (typeof currentTurnSeat === "undefined" || window.__botTurnBusy) return;
+if (typeof pendingRoundEnd !== "undefined" && pendingRoundEnd) return;
+const active = players.find(p => p && p.seatIndex === currentTurnSeat);
+if (!active) return;
+const now = Date.now();
+const res = window.__reservedSeats && window.__reservedSeats[currentTurnSeat];
+const isBotOrTemp = active.isBot || (active.disconnected && res && now < res.until);
+if (isBotOrTemp && typeof window.hostExecuteBotTurn === "function") {
+const drawn = typeof hostTurnHasDrawn !== "undefined" ? Boolean(hostTurnHasDrawn) : false;
+window.hostExecuteBotTurn(currentTurnSeat, drawn, drawn ? "discard" : "all");
+}
+}, 1000);
+}
 })();
 </script>
 </body>
