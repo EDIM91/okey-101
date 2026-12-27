@@ -9629,5 +9629,14 @@ window.hostExecuteBotTurn(currentTurnSeat, drawn, drawn ? "discard" : "all");
 }
 })();
 </script>
+<script>
+document.addEventListener('pointerdown', (e) => {
+    const wrap = document.querySelector('.top-menu-wrap');
+    const menu = document.getElementById('top-dropdown-menu');
+    if (wrap && menu && menu.style.display === 'flex' && !wrap.contains(e.target)) {
+        menu.style.display = 'none';
+    }
+});
+</script>
 </body>
 </html>
