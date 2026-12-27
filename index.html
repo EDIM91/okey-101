@@ -2431,13 +2431,19 @@ function handleHostReceivedMessage(conn, msg) {
 
                 clearPendingTimer(conn.peer);
 
-                const incomingName = String(msg.name || '').trim();
+                                const incomingName = String(msg.name || '').trim();
+                const reservedEntry = incomingName
+                    ? Object.entries(window.__reservedSeats || {}).find(([, r]) => r && r.name === incomingName)
+                    : null;
                 const existing =
                     players.find(p => p && p.peerId === conn.peer) ||
-                    (incomingName ? players.find(p => p && !p.isBot && p.seatIndex !== 0 && p.name === incomingName) : null);
+                    (incomingName ? players.find(p => p && p.seatIndex !== 0 && (p.name === incomingName || p.originalName === incomingName)) : null) ||
+                    (reservedEntry ? players[Number(reservedEntry[0])] : null);
 
-               if (existing) {
+
+                if (existing) {
                     const oldPeerId = existing.peerId;
+                    const originalName = window.__reservedSeats?.[existing.seatIndex]?.name;
                     clearPendingTimer(oldPeerId);
                     if (oldPeerId && oldPeerId !== conn.peer && clientConns[oldPeerId]) {
                         const oldConn = clientConns[oldPeerId];
@@ -2451,16 +2457,37 @@ function handleHostReceivedMessage(conn, msg) {
                     existing.isBot = false;
                     existing.disconnected = false;
                     existing.connOpen = true;
-                    existing.name = incomingName || existing.name;
+                    existing.name = incomingName || originalName || existing.name;
+;
                     if (window.__reservedSeats) delete window.__reservedSeats[existing.seatIndex];
                     if (window.__peerLastSeen) {
                         if (oldPeerId) delete window.__peerLastSeen[oldPeerId];
                         window.__peerLastSeen[conn.peer] = Date.now();
                     }
                     clientConns[conn.peer] = conn;
-                    if (typeof updateLobbyUI === 'function') updateLobbyUI();
+
+                    // Oyun zaten başlamışsa oyuncunun lobisini kapatıp güncel elini ve masayı doğrudan gönder
+                    const gameStarted = Boolean(indicatorTile && okeyTile);
+                    if (gameStarted) {
+                        const pubState = buildPublicState();
+                        try {
+                            conn.send({
+                                type: 'DEAL_HAND',
+                                maxSeats,
+                                isKatlamali,
+                                isCezali,
+                                indicatorTile,
+                                okeyTile,
+                                currentTurnSeat,
+                                hand: Array.isArray(existing.hand) ? existing.hand.filter(Boolean) : [],
+                                publicState: pubState
+                            });
+                        } catch (_) {}
+                    }
+
+                   if (typeof updateLobbyUI === 'function') updateLobbyUI();
                     if (typeof broadcastLobbyState === 'function') broadcastLobbyState();
-                    if (typeof broadcastGameState === 'function') broadcastGameState();
+                    if (typeof broadcastGameState === 'function') broadcastGameState(`${existing.name} oyuna geri bağlandı!`);
                     return;
                 }
 
@@ -2469,6 +2496,7 @@ function handleHostReceivedMessage(conn, msg) {
                     ? Math.max(maxSeats || 0, cfg.seats)
                     : maxSeats;
 
+                                let replacedBot = null;
                 if (players.length >= limit) {
                     let botIdx = -1;
                     for (let i = players.length - 1; i >= 0; i--) {
@@ -2478,6 +2506,7 @@ function handleHostReceivedMessage(conn, msg) {
                         }
                     }
                     if (botIdx !== -1) {
+                        replacedBot = players[botIdx];
                         players.splice(botIdx, 1);
                     } else {
                         try {
@@ -2488,27 +2517,66 @@ function handleHostReceivedMessage(conn, msg) {
                 }
 
                 clientConns[conn.peer] = conn;
-                const seatIdx = players.length;
-                players.push({
+                const seatIdx = replacedBot ? replacedBot.seatIndex : players.length;
+
+                // Botun elindeki gerçek taşları devral, sahte dolgu taşları varsa desteden tamamla
+                let inheritedHand = [];
+                if (replacedBot && Array.isArray(replacedBot.hand)) {
+                    inheritedHand = replacedBot.hand.filter(t => t && !t.isFakeFill);
+                }
+                const gameStarted = Boolean(indicatorTile && okeyTile);
+                if (gameStarted) {
+                    const needed = replacedBot ? (Number(replacedBot.tileCount) || 21) : 21;
+                    while (inheritedHand.length < needed && Array.isArray(deck) && deck.length > 0) {
+                        const extraTile = deck.pop();
+                        if (extraTile) inheritedHand.push(extraTile);
+                    }
+                }
+
+                const newPlayer = {
                     seatIndex: seatIdx,
                     peerId: conn.peer,
                     name: msg.name || `Oyuncu ${seatIdx + 1}`,
                     isBot: false,
-                    hand: [],
-                    tileCount: 0,
-                    opened: false,
-                    openedByPairs: false,
-                    discardPile: [],
-                    roundDelta: 0,
-                    totalScore: 0
-                });
+                    connOpen: true,
+                    disconnected: false,
+                    hand: inheritedHand,
+                    tileCount: gameStarted ? inheritedHand.length : 0,
+                    opened: replacedBot ? !!replacedBot.opened : false,
+                    openedByPairs: replacedBot ? !!replacedBot.openedByPairs : false,
+                    discardPile: replacedBot && Array.isArray(replacedBot.discardPile) ? replacedBot.discardPile : [],
+                    roundDelta: replacedBot ? (Number(replacedBot.roundDelta) || 0) : 0,
+                    totalScore: replacedBot ? (Number(replacedBot.totalScore) || 0) : 0
+                };
 
+                players.push(newPlayer);
                 players.sort((a, b) => (a.seatIndex || 0) - (b.seatIndex || 0));
                 players.forEach((p, idx) => { p.seatIndex = idx; });
 
+                if (gameStarted) {
+                    const pubState = buildPublicState();
+                    try {
+                        conn.send({
+                            type: 'DEAL_HAND',
+                            maxSeats,
+                            isKatlamali,
+                            isCezali,
+                            indicatorTile,
+                            okeyTile,
+                            currentTurnSeat,
+                            hand: inheritedHand,
+                            publicState: pubState
+                        });
+                    } catch (_) {}
+                }
+
                 if (typeof updateLobbyUI === 'function') updateLobbyUI();
                 if (typeof broadcastLobbyState === 'function') broadcastLobbyState();
+                if (gameStarted && typeof broadcastGameState === 'function') {
+                    broadcastGameState(`${newPlayer.name} botun yerine oyuna katıldı!`);
+                }
                 return;
+
             }
 
             const sender = Array.isArray(players) ? players.find(p => p && p.peerId === conn.peer) : null;
@@ -2829,9 +2897,12 @@ function hostStartOnlineHand() {
                     seatIndex: (typeof p?.seatIndex === 'number') ? p.seatIndex : idx,
                     peerId: p?.peerId || '',
                     name: p?.name || `Koltuk ${idx + 1}`,
-                    isBot: !!p?.isBot,
-                    tileCount: Array.isArray(p?.hand) ? p.hand.length : (Number(p?.tileCount) || 0),
+                                       isBot: !!p?.isBot,
+                    tileCount: (!p?.opened && p?.isBot)
+                        ? (currentTurnSeat === idx && hostTurnHasDrawn ? 22 : 21)
+                        : (Array.isArray(p?.hand) && p.hand.length > 0 ? p.hand.length : (Number(p?.tileCount) || 0)),
                     opened: !!p?.opened,
+
                     openedByPairs: !!p?.openedByPairs,
                     discardPile: Array.isArray(p?.discardPile) ? p.discardPile : [],
                     roundDelta: Number(p?.roundDelta) || 0,
@@ -7930,10 +8001,14 @@ function sortBySeries() {
                     roundDelta: 0,
                     totalScore: 0
                 }];
+                               try { localStorage.setItem('okey101_last_room', roomCode); } catch (_) {}
+                const lobbyBtn = document.querySelector('.btn-lobby');
+                if (lobbyBtn) lobbyBtn.innerText = `Oda: ${roomCode}`;
                 const panel = document.getElementById('room-info-panel');
                 const codeEl = document.getElementById('display-room-code');
                 if (panel) panel.style.display = 'flex';
                 if (codeEl) codeEl.innerText = roomCode;
+
                 const botNote = botsCount > 0 ? ` (${botsCount} Botlu)` : '';
                 if (statusEl) statusEl.innerText = `${maxSeats} kişilik oda hazır${botNote}. Arkadaşların katılabilir.`;
                 updateLobbyUI?.();
@@ -7950,7 +8025,7 @@ function sortBySeries() {
                     delete window.__pendingDisconnectTimers[conn.peer];
                 }
 
-                const markClosed = () => {
+                               const markClosed = () => {
                     if (clientConns[conn.peer] === conn) {
                         delete clientConns[conn.peer];
                     }
@@ -7961,7 +8036,8 @@ function sortBySeries() {
                     p.connOpen = false;
                     p.disconnected = true;
 
-                    const now = Date.now();
+                                                            const now = Date.now();
+                    const yedekName = 'Bot ' + (p.seatIndex + 1) + ' (Yedek)';
                     if (!window.__reservedSeats[p.seatIndex]) {
                         window.__reservedSeats[p.seatIndex] = {
                             name: p.name,
@@ -7970,8 +8046,11 @@ function sortBySeries() {
                             until: now + 60000
                         };
                     }
+                    p.name = yedekName;
                     updateLobbyUI?.();
                     broadcastLobbyState?.();
+                    if (typeof renderAllTable === 'function') renderAllTable();
+                    if (typeof broadcastGameState === 'function') broadcastGameState(`${yedekName} geçici devrede.`);
                 };
 
                 conn.on('data', (msg) => {
@@ -7987,8 +8066,79 @@ function sortBySeries() {
                 conn.on('error', markClosed);
             });
 
-            
+            if (!window.__hostDropWatchdog) {
+                window.__hostDropWatchdog = setInterval(() => {
+                    if (netMode !== 'host' || !Array.isArray(players)) return;
+                    const now = Date.now();
+                    let tableNeedsSync = false;
+                    let syncNotice = '';
+
+                    players.forEach(p => {
+                        if (!p || p.isBot || p.seatIndex === mySeatIndex) return;
+                        const peerId = p.peerId;
+                        if (!peerId || String(peerId).startsWith('bot-')) return;
+
+                        const last = window.__peerLastSeen?.[peerId] || 0;
+                        const connObj = clientConns?.[peerId];
+                        const isDead = (!connObj || connObj.open === false) || (last > 0 && (now - last > 10000));
+                        const yedekName = 'Bot ' + (p.seatIndex + 1) + ' (Yedek)';
+
+                        if (isDead) {
+                            p.connOpen = false;
+                            p.disconnected = true;
+                            if (!window.__reservedSeats[p.seatIndex]) {
+                                window.__reservedSeats[p.seatIndex] = {
+                                    name: p.name,
+                                    peerId: p.peerId,
+                                    since: now,
+                                    until: now + 60000
+                                };
+                            }
+
+
+                            if (p.name !== yedekName) {
+                                p.name = yedekName;
+                                tableNeedsSync = true;
+                                syncNotice = `${yedekName} geçici devrede.`;
+                            }
+                        } else if (p.disconnected) {
+                            p.connOpen = true;
+                            p.disconnected = false;
+                            const savedName = window.__reservedSeats?.[p.seatIndex]?.name;
+                            if (savedName) p.name = savedName;
+                            delete window.__reservedSeats[p.seatIndex];
+                            tableNeedsSync = true;
+                        }
+                    });
+
+                                      players.forEach(p => {
+                        if (!p || p.seatIndex === mySeatIndex || p.isBot) return;
+                        const res = window.__reservedSeats?.[p.seatIndex];
+                        if (res && now >= res.until) {
+                            const yedekName = 'Bot ' + (p.seatIndex + 1) + ' (Yedek)';
+                            p.originalName = res.name || p.originalName || p.name;
+                            p.isBot = true;
+                            p.disconnected = false;
+                            p.connOpen = false;
+                            p.peerId = 'bot-' + p.seatIndex;
+                            p.name = yedekName;
+                            delete window.__reservedSeats[p.seatIndex];
+                            updateLobbyUI?.();
+                            broadcastLobbyState?.();
+                            tableNeedsSync = true;
+                            syncNotice = `${yedekName} masayı devraldı.`;
+                        }
+                    });
+
+                    if (tableNeedsSync) {
+                        if (typeof renderAllTable === 'function') renderAllTable();
+                        if (typeof broadcastGameState === 'function') broadcastGameState(syncNotice);
+                    }
+                }, 2000);
+            }
+
             peer.on('call', (call) => handleIncomingVoiceCall?.(call));
+
             peer.on('error', (err) => {
                 if (statusEl) statusEl.innerText = 'Bağlantı hatası: ' + err.type;
             });
@@ -8580,21 +8730,30 @@ panel.addEventListener("click", (e) => {
     return { melds, used };
   };
 
+   const evalMeldStrict = (tiles) => {
+    if (typeof evaluateGroup === "function") return evaluateGroup(tiles);
+    return 0;
+  };
+
   const attachOkeysSmartly = (hand, realOkeys, pureMelds, pureUsed, threshold) => {
-    const melds = pureMelds.map(m => ({ ...m, tiles: m.tiles.slice() }));
-    const used = new Set(pureUsed);
+    const melds = pureMelds
+      .filter(m => evalMeldStrict(m.tiles) > 0)
+      .map(m => ({ ...m, tiles: m.tiles.slice() }));
+    const used = new Set();
+    melds.forEach(m => m.tiles.forEach(t => used.add(t)));
     const freeOkeys = realOkeys.slice();
 
-    const sumPts = (list) => list.reduce((acc, m) =>
-      acc + m.tiles.reduce((s, t) => s + (isOkeyTile(t) ? (Number(okeyTile?.number) || 0) : (Number(t.number) || 0)), 0), 0);
+    const calcTotalPts = (list) => list.reduce((acc, m) => acc + evalMeldStrict(m.tiles), 0);
 
-    let pts = sumPts(melds);
+    let pts = calcTotalPts(melds);
     if (pts >= threshold || freeOkeys.length === 0) {
       return { ok: pts >= threshold, melds, used, pts };
     }
 
     const candidates = [];
     const leftovers = hand.filter(t => !t.isFakeOkey && !isOkeyTile(t) && !used.has(t));
+
+    // 1. Renk içi seri adayları: ara boşluk (10-[Okey]-12) ve uçlar (11-12-[Okey] / [Okey]-11-12)
     const byColor = new Map();
     for (const t of leftovers) {
       if (!byColor.has(t.color)) byColor.set(t.color, []);
@@ -8607,23 +8766,56 @@ panel.addEventListener("click", (e) => {
         for (let j = i + 1; j < sorted.length; j++) {
           const a = sorted[i], b = sorted[j];
           const na = Number(a.number) || 0, nb = Number(b.number) || 0;
-          const gap = nb - na - 1;
-          if (gap === 1 && na >= 4) {
-            candidates.push({ score: na + nb, tiles: [a, b], type: "series" });
+          if (nb - na === 2) {
+            // Ara köprü: a, Okey, b
+            candidates.push({ pts: na + (na + 1) + nb, baseTiles: [a, b], okeyPos: 1, type: "series" });
+          } else if (nb - na === 1) {
+            // Sağ uç: a, b, Okey
+            if (nb < 13) candidates.push({ pts: na + nb + (nb + 1), baseTiles: [a, b], okeyPos: 2, type: "series" });
+            // Sol uç: Okey, a, b
+            if (na > 1) candidates.push({ pts: (na - 1) + na + nb, baseTiles: [a, b], okeyPos: 0, type: "series" });
           }
         }
       }
     }
 
-    candidates.sort((x, y) => y.score - x.score);
+    // 2. Farklı renk aynı sayı (2 renk + Okey -> 3'lü grup)
+    const byNum = new Map();
+    for (const t of leftovers) {
+      const n = Number(t.number) || 0;
+      if (!byNum.has(n)) byNum.set(n, []);
+      byNum.get(n).push(t);
+    }
+    for (const [num, list] of byNum.entries()) {
+      const uniq = [];
+      const cols = new Set();
+      for (const t of list) {
+        if (!cols.has(t.color)) { cols.add(t.color); uniq.push(t); }
+      }
+      if (uniq.length >= 2) {
+        candidates.push({ pts: num * 3, baseTiles: [uniq[0], uniq[1]], okeyPos: 2, type: "group" });
+      }
+    }
+
+    candidates.sort((x, y) => y.pts - x.pts);
+
     for (const c of candidates) {
       if (freeOkeys.length === 0) break;
-      if (c.tiles.some(t => used.has(t))) continue;
+      if (c.baseTiles.some(t => used.has(t))) continue;
+
       const okey = freeOkeys.shift();
-      const group = [...c.tiles, okey].sort((a, b) => (Number(a.number) || 0) - (Number(b.number) || 0));
+      const group = c.baseTiles.slice();
+      group.splice(c.okeyPos, 0, okey);
+
+      // Gerçek motor ile doğrula: geçersizse veya 0 puan verirse asla ekleme
+      if (evalMeldStrict(group) <= 0) {
+        freeOkeys.push(okey);
+        continue;
+      }
+
       melds.push({ type: c.type, tiles: group });
-      c.tiles.forEach(t => used.add(t));
-      pts = sumPts(melds);
+      c.baseTiles.forEach(t => used.add(t));
+      pts = calcTotalPts(melds);
       if (pts >= threshold) break;
     }
 
@@ -8642,10 +8834,15 @@ panel.addEventListener("click", (e) => {
 
     const { melds: pureMelds, used: pureUsed } = findPureMelds(hand);
     const plan = attachOkeysSmartly(hand, realOkeys, pureMelds, pureUsed, threshold);
-    if (!plan.ok || plan.melds.length === 0) return false;
+
+    // Tüm perlerin geçerliliğini ve toplam puanın barajı geçtiğini son kez doğrula
+    const validMelds = (plan.melds || []).filter(m => evalMeldStrict(m.tiles) > 0);
+    const verifiedPts = validMelds.reduce((sum, m) => sum + evalMeldStrict(m.tiles), 0);
+
+    if (!plan.ok || validMelds.length === 0 || verifiedPts < threshold) return false;
 
     const usedOkeys = new Set();
-    for (const m of plan.melds) {
+    for (const m of validMelds) {
       for (const t of m.tiles) {
         if (isOkeyTile(t)) usedOkeys.add(t);
       }
@@ -8657,8 +8854,9 @@ panel.addEventListener("click", (e) => {
     bot.tileCount = Math.max(1, bot.hand.length);
 
     if (typeof tableMelds !== "undefined" && Array.isArray(tableMelds)) {
-      for (const m of plan.melds) {
+      for (const m of validMelds) {
         tableMelds.push({
+          id: 'meld-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
           ownerSeat: seat,
           ownerName: bot.name || ("Bot " + (seat + 1)),
           type: m.type,
@@ -8671,16 +8869,17 @@ panel.addEventListener("click", (e) => {
       const step = (typeof OKEY101_RULES !== "undefined" && typeof OKEY101_RULES.dynamicSeriesStep === "number")
         ? OKEY101_RULES.dynamicSeriesStep
         : 1;
-      currentMinSeriesThreshold = Math.max(Number(currentMinSeriesThreshold) || 101, plan.pts + step);
+      currentMinSeriesThreshold = Math.max(Number(currentMinSeriesThreshold) || 101, verifiedPts + step);
     }
 
     if (typeof renderMeldsBoard === "function") try { renderMeldsBoard(); } catch (_) {}
     if (typeof updateThresholdBadge === "function") try { updateThresholdBadge(); } catch (_) {}
     if (typeof broadcastGameState === "function" && netMode === "host") {
-      try { broadcastGameState(`${bot.name}, ${plan.pts} puanla el açtı!`); } catch (_) {}
+      try { broadcastGameState(`${bot.name}, ${verifiedPts} puanla el açtı!`); } catch (_) {}
     }
     return true;
   };
+
 
   const pickBotDiscard = (bot) => {
     if (!bot || !Array.isArray(bot.hand)) return null;
@@ -8775,18 +8974,37 @@ panel.addEventListener("click", (e) => {
           const isTempInner = Boolean(activeBot && !activeBot.isBot && activeBot.disconnected && resInner && nowInner < resInner.until);
           if (!activeBot || (!activeBot.isBot && !isTempInner)) return;
 
-          activeBot.hand = Array.isArray(activeBot.hand) ? activeBot.hand.filter(Boolean) : [];
+                   activeBot.hand = Array.isArray(activeBot.hand) ? activeBot.hand.filter(Boolean) : [];
           const tile = (typeof pickBotDiscard === "function" ? pickBotDiscard(activeBot) : null)
             || activeBot.hand.pop();
 
           if (tile && Array.isArray(activeBot.hand)) {
-   const idx = activeBot.hand.findIndex(t => t && (t === tile || (tile.id && t.id === tile.id)));
-if (idx >= 0) activeBot.hand.splice(idx, 1);
-}
-const rem = activeBot.hand.length;
-const safeRem = activeBot.opened ? rem : Math.max(1, rem);
-const remainingSum = activeBot.hand.reduce((sum, t) => sum + (Number(t?.number) || 0), 0);
-activeBot.tileCount = safeRem;
+            const idx = activeBot.hand.findIndex(t => t && (t === tile || (tile.id && t.id === tile.id)));
+            if (idx >= 0) activeBot.hand.splice(idx, 1);
+          }
+
+          // El açmadıysa elde her zaman 21 taş kalmalıdır
+          if (!activeBot.opened) {
+            const colors = ['red', 'blue', 'black', 'yellow'];
+            let guard = 0;
+            while (activeBot.hand.length < 21 && guard < 30) {
+              activeBot.hand.push({
+                id: 'bot_fill_' + Date.now() + '_' + guard,
+                color: colors[guard % 4],
+                number: (guard % 13) + 1,
+                isFakeOkey: false,
+                isFaceDown: false,
+                isFakeFill: true
+              });
+              guard++;
+            }
+          }
+
+          const rem = activeBot.hand.length;
+          const safeRem = activeBot.opened ? rem : 21;
+          const remainingSum = activeBot.hand.reduce((sum, t) => sum + (Number(t?.number) || 0), 0);
+          activeBot.tileCount = safeRem;
+
 if (tile && typeof window.processDiscard === "function") {
 window.processDiscard(scheduledSeat, tile, safeRem, remainingSum, false);
 } else {
