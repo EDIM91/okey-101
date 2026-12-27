@@ -1624,15 +1624,15 @@
             .slot { height: clamp(36px, 6dvh, 48px); }
             .rack-bottom-actions .btn { padding: 4.5px 12px; font-size: 11px; }
         }
-        @media screen and (orientation: landscape) and (max-height: 520px) {
+                                @media screen and (orientation: landscape) and (max-height: 520px) {
             .top-bar { flex-wrap: nowrap; padding: 2px 8px; gap: 4px; overflow: visible; justify-content: space-between; }
             .status-badges { flex-wrap: nowrap; flex-shrink: 0; font-size: 10px; gap: 4px; }
             .btn-group { flex-wrap: nowrap; flex-shrink: 0; gap: 4px; }
             .btn-group > .btn, .top-menu-wrap > .btn, .score-badge { padding: 2.5px 7px; font-size: 10px; white-space: nowrap; flex-shrink: 0; }
-            .corner-mini-box { height: calc(40px * var(--discard-zoom)); max-width: min(156px, 24vw); padding: 2px 6px; }
-            .corner-mini-box .discard-slot { width: calc(27px * var(--discard-zoom)); height: calc(34px * var(--discard-zoom)); }
-            .table-wrapper { padding: 39px 8px 2px 8px !important; }
-            .melds-board { padding: 3px 5px !important; }
+            .corner-mini-box { height: calc(38px * var(--discard-zoom)); max-width: min(152px, 24vw); padding: 2px 6px; }
+            .corner-mini-box .discard-slot { width: calc(25px * var(--discard-zoom)); height: calc(32px * var(--discard-zoom)); }
+            .table-wrapper { padding: 48px 8px 3px 8px !important; }
+            .melds-board { padding: 4px 6px !important; }
             .melds-columns-grid {
                 display: grid;
                 grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1656,22 +1656,113 @@
                 padding: 0 6px 3px 6px !important;
             }
             .rack-column-wrapper {
+                position: relative !important;
                 width: 98% !important;
                 max-width: 98% !important;
                 margin: 0 auto !important;
+                padding-top: 2px !important;
             }
-            .rack-column-wrapper .center-table-hub { padding: 2px 8px !important; gap: 8px; }
+            .rack-column-wrapper .center-table-hub {
+                display: flex !important;
+                justify-content: space-between !important;
+                align-items: flex-end !important;
+                background: transparent !important;
+                border: none !important;
+                box-shadow: none !important;
+                padding: 0 2px 2px 2px !important;
+                margin: 0 !important;
+                min-height: 46px !important;
+            }
+            .hub-center-group {
+                display: contents !important;
+            }
+            #left-discard-zone { order: 0 !important; }
+            .rack-column-wrapper .center-turn-pill {
+                order: 1 !important;
+                margin-right: auto !important;
+                margin-left: 6px !important;
+                margin-bottom: 6px !important;
+                display: inline-flex !important;
+                flex-direction: row !important;
+                gap: 4px !important;
+                padding: 4px 9px !important;
+                font-size: 9.5px !important;
+            }
+            #right-discard-zone { order: 2 !important; }
+            .rack-column-wrapper .indicator-area,
+            .rack-column-wrapper .deck-area {
+                position: absolute !important;
+                top: 0 !important;
+                z-index: 25 !important;
+                display: flex !important;
+                flex-direction: column-reverse !important;
+                align-items: center !important;
+                gap: 2px !important;
+            }
+            .rack-column-wrapper .indicator-area {
+                left: calc(50% - 118px) !important;
+            }
+            .rack-column-wrapper .deck-area {
+                left: calc(50% + 82px) !important;
+            }
+            .rack-column-wrapper .indicator-area .area-label,
+            .rack-column-wrapper .deck-area .area-label {
+                position: static !important;
+                background: transparent !important;
+                color: #e2e8f0 !important;
+                font-size: 8px !important;
+                font-weight: 700 !important;
+                padding: 0 !important;
+                line-height: 1.05 !important;
+                white-space: nowrap !important;
+                pointer-events: none !important;
+            }
             .rack-column-wrapper .center-table-hub .discard-slot,
-            .rack-column-wrapper .center-table-hub .deck-pile { width: calc(28px * var(--discard-zoom)); height: calc(35px * var(--discard-zoom)); font-size: calc(11px * var(--discard-zoom)); }
-            .rack-mini-score { font-size: 10px; padding: 1.5px 9px; }
-            .rack-container { width: 100% !important; padding: 3px 4px !important; }
+            .rack-column-wrapper .center-table-hub .deck-pile { width: calc(27px * var(--discard-zoom)); height: calc(34px * var(--discard-zoom)); font-size: calc(10.5px * var(--discard-zoom)); }
+
+            /* Seri: 0 (0) | Çift: 0 barını tam ortada tut, kapsayıcıya transform verme */
+            .rack-score-msg-row {
+                position: static !important;
+                transform: none !important;
+                display: block !important;
+                height: 0 !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+            .rack-mini-score {
+                position: absolute !important;
+                top: 19px !important;
+                left: 50% !important;
+                transform: translateX(-50%) !important;
+                z-index: 22 !important;
+                font-size: 10px !important;
+                padding: 2.5px 10px !important;
+                white-space: nowrap !important;
+            }
+
+            /* Bildirim ve Mesaj butonlarını en alt satırda sağ alt köşeye indir */
+            .rack-score-msg-row .rack-action-btns {
+                position: fixed !important;
+                right: 12px !important;
+                bottom: 4px !important;
+                z-index: 50 !important;
+                display: flex !important;
+                gap: 5px !important;
+            }
+
+            .rack-container { width: 100% !important; padding: 3px 4px !important; margin-top: 2px !important; }
             .rack-row { gap: 2.5px !important; padding: 2.5px !important; margin-bottom: 2.5px !important; }
-            .slot { height: clamp(29px, 8.2dvh, 38px) !important; }
+            .slot { height: clamp(31px, 8.8dvh, 41px) !important; }
             .tile { font-size: clamp(12px, 2.4vw, 15px) !important; }
-            .rack-bottom-actions .btn { padding: 3.5px 13px; font-size: 11px; }
+            .rack-bottom-actions {
+                padding-right: 118px !important;
+                margin-top: 2px !important;
+            }
+            .rack-bottom-actions .btn { padding: 3.5px 12px; font-size: 10.5px; }
         }
 
-        @media (max-width: 768px) and (orientation: portrait) {
+
+        @media (max-width: 959px) {
             #melds-board.meld-magnifier-active .meld-group:not(.pair-meld) {
                 transition: transform 120ms ease, z-index 120ms ease;
                 transform-origin: center center;
@@ -1679,14 +1770,14 @@
 
             /* Sürükleme sırasında tüm seri perleri hafif okunaklı moda al */
             #melds-board.meld-magnifier-active .meld-group:not(.pair-meld) {
-                transform: scale(1.12);
+                transform: scale(1.14);
                 position: relative;
                 z-index: 20;
             }
 
             /* Taşın yaklaşıldığı / üzerine gelinen seri per: gerçek büyüteç odağı */
             #melds-board.meld-magnifier-active .meld-group.meld-lens-focus:not(.pair-meld) {
-                transform: scale(1.32);
+                transform: scale(1.42);
                 transform-origin: left center;
                 z-index: 95;
                 box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55);
@@ -1718,6 +1809,8 @@
             50% { filter: brightness(1.28); transform: scale(1.05); }
         }
     </style>
+
+
 </head>
 <body>
 
@@ -5111,9 +5204,10 @@ function drawFromLeftDiscard(targetSlot = null) {
         }
     }
 
-        function isPortraitMagnifierMode() {
-            return window.matchMedia('(max-width: 768px) and (orientation: portrait)').matches;
+                function isPortraitMagnifierMode() {
+            return window.innerWidth < 960;
         }
+
 
         function clearMeldMagnifier() {
             const board = document.getElementById('melds-board');
