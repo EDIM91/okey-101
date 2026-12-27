@@ -910,10 +910,13 @@
 /* Üst Bar Katman ve Tek Satır Koruması */
 .top-bar {
     position: relative;
-    z-index: 30;
+    z-index: 1000;
     max-height: 38px;
-    overflow: hidden;
+    overflow: visible !important;
     flex-wrap: nowrap;
+}
+#top-dropdown-menu {
+    z-index: 9999 !important;
 }
 
 /* 4 Köşeli Gerçek Masa Düzeni */
@@ -2131,9 +2134,13 @@
             return name;
         }
 
-        function toggleLobbyModal(show) {
+                function toggleLobbyModal(show) {
+            if (show && typeof updateLobbyUI === 'function') {
+                updateLobbyUI();
+            }
             document.getElementById('lobby-modal').style.display = show ? 'flex' : 'none';
         }
+
 
         function toggleRulesModal(show) {
             document.getElementById('rules-modal').style.display = show ? 'flex' : 'none';
@@ -3351,7 +3358,7 @@ function handleHostReceivedMessage(conn, msg) {
         }
 
         // isInGamePenalty: true ise "Cezalı" ayarına tabidir; false ise Siler/Bitme/El Sonu puanıdır (her zaman yazılır)
-function applyPenalty(seatIndex, amount, reason, isInGamePenalty = true) {
+        function applyPenalty(seatIndex, amount, reason, isInGamePenalty = true) {
             if (isInGamePenalty && !isCezali) return;
             const p = players[seatIndex];
             if (!p) return;
@@ -3367,7 +3374,17 @@ function applyPenalty(seatIndex, amount, reason, isInGamePenalty = true) {
             if (seatIndex === mySeatIndex) {
                 penaltyScore = p.roundDelta;
             }
-            if (reason) showToast(`${p.name}: ${reason} (${amount > 0 ? '+' + amount : amount})`);
+            if (reason) {
+                const noticeText = `${p.name}: ${reason} (${amount > 0 ? '+' + amount : amount})`;
+                showToast(noticeText);
+                if (netMode === 'host' && typeof clientConns === 'object' && clientConns) {
+                    const noticeId = 'pen-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
+                    Object.values(clientConns).forEach(c => {
+                        if (!c || !c.open) return;
+                        try { c.send({ type: 'TABLE_NOTICE', id: noticeId, text: noticeText, durationMs: 10000 }); } catch (_) {}
+                    });
+                }
+            }
         }
 
         // --- HOST İŞLEM MOTORU ---
