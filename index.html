@@ -2567,24 +2567,49 @@ function updateLobbyUI() {
                 listEl.appendChild(row);
             }
 
-            const startBtn = document.getElementById('start-online-btn');
+                        const startBtn = document.getElementById('start-online-btn');
             if (!startBtn) return;
 
             const filledCount = Math.min(safePlayers.length, seatLimit);
             const botTotal = safePlayers.filter(p => p && p.isBot).length;
+            const humanTotal = safePlayers.filter(p => p && !p.isBot).length;
+            const isHandInProgress = Boolean(typeof indicatorTile !== 'undefined' && indicatorTile && !pendingRoundEnd && !window.__isCurrentHandFinished);
+
 
             if (netMode === 'host') {
                 const ready = safePlayers.length === seatLimit;
+                if (ready && humanTotal > 1 && isHandInProgress) {
+                    startBtn.disabled = true;
+                    startBtn.innerText = '🔒 Oyun Devam Ediyor (El Bitince Açılır)';
+                    startBtn.style.background = '#475569';
+                    startBtn.style.borderColor = '#334155';
+                    startBtn.style.color = '#cbd5e1';
+                    return;
+                }
                 startBtn.disabled = !ready;
                 const modeNote = botTotal > 0 ? ` (${botTotal} Bot)` : '';
-                startBtn.innerText = ready
-                    ? `Oyunu Başlat (${seatLimit} Kişi Hazır${modeNote})`
-                    : `Oyuncular Bekleniyor (${filledCount}/${seatLimit})...`;
+                if (ready) {
+                    startBtn.innerText = (humanTotal <= 1 && isHandInProgress)
+                        ? `🔄 Yeni El Dağıt (Test Modu${modeNote})`
+                        : `Oyunu Başlat (${seatLimit} Kişi Hazır${modeNote})`;
+                    startBtn.style.background = '#16a34a';
+                    startBtn.style.borderColor = '#15803d';
+                    startBtn.style.color = '#ffffff';
+                } else {
+                    startBtn.innerText = `Oyuncular Bekleniyor (${filledCount}/${seatLimit})...`;
+                    startBtn.style.background = '#ea580c';
+                    startBtn.style.borderColor = '#c2410c';
+                    startBtn.style.color = '#ffffff';
+                }
             } else {
                 startBtn.disabled = true;
                 startBtn.innerText = `Oda Kurucusunun Başlatması Bekleniyor (${filledCount}/${seatLimit})...`;
+                startBtn.style.background = '#ea580c';
+                startBtn.style.borderColor = '#c2410c';
+                startBtn.style.color = '#ffffff';
             }
         }
+
 function broadcastLobbyState() {
             if (netMode !== 'host') return;
             const cfg = (typeof window !== 'undefined' && window.__botCfg) ? window.__botCfg : null;
@@ -3032,7 +3057,7 @@ function handleHostReceivedMessage(conn, msg) {
             }
         }
 
-function hostStartOnlineHand() {
+        function hostStartOnlineHand() {
             const cfg = (typeof window !== 'undefined' && window.__botCfg) ? window.__botCfg : null;
             const targetSeats = (cfg && typeof cfg.seats === 'number' && cfg.seats > 0)
                 ? cfg.seats
@@ -3040,6 +3065,15 @@ function hostStartOnlineHand() {
 
             if (netMode !== 'host') return;
             if (!Array.isArray(players) || players.length === 0) return;
+
+                        const humanCount = players.filter(p => p && !p.isBot).length;
+            const isHandInProgress = Boolean(indicatorTile && !pendingRoundEnd && !window.__isCurrentHandFinished);
+            if (humanCount > 1 && isHandInProgress) {
+                if (typeof showToast === 'function') showToast('Oyun devam ederken taşlar yeniden dağıtılamaz!');
+                return;
+            }
+            window.__isCurrentHandFinished = false;
+
 
             if (players.length < targetSeats && cfg && cfg.bots > 0) {
                 const mySeat = (typeof mySeatIndex === 'number') ? mySeatIndex : 0;
@@ -3905,7 +3939,9 @@ function applyPenalty(seatIndex, amount, reason, isInGamePenalty = true) {
             }
         }
 
-        function requestNextHand() {
+                function requestNextHand() {
+            window.__isCurrentHandFinished = true;
+            indicatorTile = null;
             pendingRoundEnd = false;
             if (netMode === 'solo') {
                 closeScoreboard();
@@ -3916,6 +3952,7 @@ function applyPenalty(seatIndex, amount, reason, isInGamePenalty = true) {
                 showToast("Yeni eli oda kurucusu (Host) başlatabilir.");
             }
         }
+
 
         function calculateMyRemainingPenalty(finishCtx = null) {
             const myTiles = rack.filter(t => t !== null);
@@ -4068,10 +4105,14 @@ function applyPenalty(seatIndex, amount, reason, isInGamePenalty = true) {
             }
         }
 
-function openScoreboard(winnerTitle = '') {
+        function openScoreboard(winnerTitle = '') {
             if (!Array.isArray(players) || players.length === 0) return;
+            if (winnerTitle) {
+                window.__isCurrentHandFinished = true;
+            }
 
             const toastEl = document.getElementById('toast-msg');
+
             if (toastEl) {
                 toastEl.classList.remove('show');
                 toastEl.style.display = 'none';
