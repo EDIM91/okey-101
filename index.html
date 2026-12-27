@@ -1482,7 +1482,7 @@
             font-size: 11px;
         }
 
-               @media screen and (orientation: portrait) {
+                       @media screen and (orientation: portrait) {
             .top-bar {
                 padding: 4px 6px;
                 gap: 4px;
@@ -1507,7 +1507,7 @@
             .btn-group { flex-wrap: nowrap; gap: 2.5px !important; flex-shrink: 0; }
             .btn-group > .btn, .top-menu-wrap > .btn { padding: 3.5px 5px !important; font-size: 9.5px !important; white-space: nowrap; }
 
-                        .corner-mini-box { min-width: calc(68px * var(--discard-zoom)); max-width: calc(128px * var(--discard-zoom)); height: calc(38px * var(--discard-zoom)); padding: 2px 5px; }
+            .corner-mini-box { min-width: calc(68px * var(--discard-zoom)); max-width: calc(128px * var(--discard-zoom)); height: calc(38px * var(--discard-zoom)); padding: 2px 5px; }
             .corner-mini-box .discard-slot { width: calc(24px * var(--discard-zoom)); height: calc(31px * var(--discard-zoom)); }
             .corner-mini-box .discard-slot .tile { max-width: calc(22px * var(--discard-zoom)); font-size: calc(10px * var(--discard-zoom)); }
             .table-wrapper { padding: 50px 6px 3px 6px; }
@@ -1581,7 +1581,21 @@
             .rack-column-wrapper .center-table-hub .discard-slot,
             .rack-column-wrapper .center-table-hub .deck-pile { width: calc(27px * var(--discard-zoom)); height: calc(35px * var(--discard-zoom)); font-size: calc(10.5px * var(--discard-zoom)); }
             .meld-player-col:empty { display: none; }
-            .rack-column-wrapper .hub-center-group .area-label { display: none !important; }
+            .rack-column-wrapper .indicator-area,
+            .rack-column-wrapper .deck-area {
+                display: flex !important;
+                flex-direction: column-reverse !important;
+                align-items: center !important;
+                gap: 2px !important;
+            }
+            .rack-column-wrapper .hub-center-group .area-label {
+                display: block !important;
+                font-size: 8px !important;
+                font-weight: 700 !important;
+                color: #e2e8f0 !important;
+                line-height: 1.05 !important;
+                white-space: nowrap !important;
+            }
             .rack-column-wrapper #left-discard-label {
                 display: block !important;
                 font-size: 8px !important;
@@ -1624,6 +1638,7 @@
             .slot { height: clamp(36px, 6dvh, 48px); }
             .rack-bottom-actions .btn { padding: 4.5px 12px; font-size: 11px; }
         }
+
                                 @media screen and (orientation: landscape) and (max-height: 520px) {
             .top-bar { flex-wrap: nowrap; padding: 2px 8px; gap: 4px; overflow: visible; justify-content: space-between; }
             .status-badges { flex-wrap: nowrap; flex-shrink: 0; font-size: 10px; gap: 4px; }
