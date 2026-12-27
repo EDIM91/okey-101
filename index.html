@@ -4299,22 +4299,35 @@ function openScoreboard(winnerTitle = '') {
             return netMode === 'solo' || currentTurnSeat === mySeatIndex;
         }
 
-        let sharedTurnAudioCtx = null;
+                       let sharedTurnAudioCtx = null;
+        let bgKeepAliveAudioEl = null;
         function unlockTurnAudio() {
             try {
                 const AudioCtx = window.AudioContext || window.webkitAudioContext;
-                if (!AudioCtx) return;
-                if (!sharedTurnAudioCtx || sharedTurnAudioCtx.state === 'closed') {
-                    sharedTurnAudioCtx = new AudioCtx();
+                if (AudioCtx) {
+                    if (!sharedTurnAudioCtx || sharedTurnAudioCtx.state === 'closed') {
+                        sharedTurnAudioCtx = new AudioCtx();
+                    }
+                    if (sharedTurnAudioCtx.state === 'suspended') {
+                        sharedTurnAudioCtx.resume().catch(() => {});
+                    }
                 }
-                if (sharedTurnAudioCtx.state === 'suspended') {
-                    sharedTurnAudioCtx.resume().catch(() => {});
+                // Android/iOS arka planda WebRTC ve sesi kesmesin diye gerçek HTML5 Audio döngüsü
+                if (!bgKeepAliveAudioEl) {
+                    bgKeepAliveAudioEl = document.createElement('audio');
+                    bgKeepAliveAudioEl.loop = true;
+                    bgKeepAliveAudioEl.volume = 0.01;
+                    // 1 saniyelik sessiz WAV verisi
+                    bgKeepAliveAudioEl.src = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+                    bgKeepAliveAudioEl.play().catch(() => { bgKeepAliveAudioEl = null; });
+                } else if (bgKeepAliveAudioEl.paused) {
+                    bgKeepAliveAudioEl.play().catch(() => {});
+                }
+                                if ('Notification' in window && Notification.permission === 'default') {
+                    Notification.requestPermission().catch(() => {});
                 }
             } catch (e) {}
         }
-        ['pointerdown', 'touchstart', 'keydown'].forEach(evt => {
-            window.addEventListener(evt, unlockTurnAudio, { passive: true });
-        });
 
         let lastTurnBeepAt = 0;
         function notifyMyTurn() {
@@ -4322,9 +4335,21 @@ function openScoreboard(winnerTitle = '') {
             if (now - lastTurnBeepAt < 1200) return;
             lastTurnBeepAt = now;
 
-            if (navigator.vibrate) {
-                try { navigator.vibrate([180, 80, 180]); } catch (e) {}
+            if (document.hidden && 'Notification' in window && Notification.permission === 'granted') {
+                try {
+                    const n = new Notification('Mabed 101 - Sıra Sende!', {
+                        body: 'Taş çekme sırası sana geldi, oyuna dönebilirsin.',
+                        tag: 'mabed101-turn'
+                    });
+                    n.onclick = () => { window.focus(); n.close(); };
+                } catch (_) {}
             }
+
+            if (navigator.vibrate) {
+                try { navigator.vibrate([220, 90, 220]); } catch (e) {}
+            }
+
+
 
             try {
                 const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -8025,7 +8050,7 @@ function sortBySeries() {
                     delete window.__pendingDisconnectTimers[conn.peer];
                 }
 
-                               const markClosed = () => {
+                                               const markClosed = () => {
                     if (clientConns[conn.peer] === conn) {
                         delete clientConns[conn.peer];
                     }
@@ -8034,24 +8059,19 @@ function sortBySeries() {
                         : null;
                     if (!p) return;
                     p.connOpen = false;
-                    p.disconnected = true;
 
-                                                            const now = Date.now();
-                    const yedekName = 'Bot ' + (p.seatIndex + 1) + ' (Yedek)';
+                    const now = Date.now();
                     if (!window.__reservedSeats[p.seatIndex]) {
                         window.__reservedSeats[p.seatIndex] = {
                             name: p.name,
                             peerId: p.peerId,
                             since: now,
+                            botTakeoverAt: now + 30000,
                             until: now + 60000
                         };
                     }
-                    p.name = yedekName;
-                    updateLobbyUI?.();
-                    broadcastLobbyState?.();
-                    if (typeof renderAllTable === 'function') renderAllTable();
-                    if (typeof broadcastGameState === 'function') broadcastGameState(`${yedekName} geçici devrede.`);
                 };
+
 
                 conn.on('data', (msg) => {
                     window.__peerLastSeen[conn.peer] = Date.now();
@@ -8083,23 +8103,25 @@ function sortBySeries() {
                         const isDead = (!connObj || connObj.open === false) || (last > 0 && (now - last > 10000));
                         const yedekName = 'Bot ' + (p.seatIndex + 1) + ' (Yedek)';
 
-                        if (isDead) {
+                                                if (isDead) {
                             p.connOpen = false;
-                            p.disconnected = true;
                             if (!window.__reservedSeats[p.seatIndex]) {
                                 window.__reservedSeats[p.seatIndex] = {
                                     name: p.name,
                                     peerId: p.peerId,
                                     since: now,
+                                    botTakeoverAt: now + 30000,
                                     until: now + 60000
                                 };
                             }
-
-
-                            if (p.name !== yedekName) {
-                                p.name = yedekName;
-                                tableNeedsSync = true;
-                                syncNotice = `${yedekName} geçici devrede.`;
+                            const resInfo = window.__reservedSeats[p.seatIndex];
+                            if (now >= (resInfo.botTakeoverAt || 0)) {
+                                p.disconnected = true;
+                                if (p.name !== yedekName) {
+                                    p.name = yedekName;
+                                    tableNeedsSync = true;
+                                    syncNotice = `${yedekName} geçici devrede.`;
+                                }
                             }
                         } else if (p.disconnected) {
                             p.connOpen = true;
@@ -8159,13 +8181,57 @@ function sortBySeries() {
                 hostConn = peer.connect(ROOM_PREFIX + roomCode, { reliable: true });
                 hostConn.on('open', () => hostConn.send({ type: 'JOIN', name: myName }));
                 hostConn.on('data', (msg) => handleClientReceivedMessage?.(msg));
-                hostConn.on('close', () => { showToast?.('Oda kurucusu bağlantıyı kapattı.'); toggleLobbyModal?.(true); });
+                                                hostConn.on('close', () => {
+                    if (document.hidden) {
+                        window.__needsSilentReconnect = true;
+                        return;
+                    }
+                    showToast?.('Bağlantı yenileniyor...');
+                    setTimeout(() => { if (netMode === 'client' && roomCode) window.joinOnlineRoom(); }, 1500);
+                });
             });
             peer.on('call', (call) => handleIncomingVoiceCall?.(call));
             peer.on('error', (err) => { if (statusEl) statusEl.innerText = 'Odaya bağlanılamadı: ' + err.type; });
         };
 
+                      if (!window.__mabedClientVisibilityBound) {
+            window.__mabedClientVisibilityBound = true;
+            const autoRejoinOnReturn = () => {
+                if (document.hidden || netMode !== 'client' || !roomCode) return;
+                unlockTurnAudio();
+                const lobbyModal = document.getElementById('lobby-modal');
+                if (lobbyModal) lobbyModal.style.display = 'none';
+                
+                if (!hostConn || !hostConn.open || window.__needsSilentReconnect) {
+                    window.__needsSilentReconnect = false;
+                    showToast?.('Masaya yeniden bağlanılıyor...');
+                    window.joinOnlineRoom();
+                    return;
+                }
+                let pongReceived = false;
+                const onPong = (m) => { if (m && m.type === 'PONG') pongReceived = true; };
+                try {
+                    hostConn.on('data', onPong);
+                    hostConn.send({ type: 'PING', ts: Date.now() });
+                } catch (_) {
+                    window.joinOnlineRoom();
+                    return;
+                }
+                setTimeout(() => {
+                    try { hostConn.off('data', onPong); } catch (_) {}
+                    if (!pongReceived && netMode === 'client' && roomCode) {
+                        showToast?.('Bağlantı tazeleniyor...');
+                        window.joinOnlineRoom();
+                    }
+                }, 1000);
+            };
+                       document.addEventListener('visibilitychange', autoRejoinOnReturn);
+            window.addEventListener('focus', autoRejoinOnReturn);
+        }
+
         if (typeof createRackSlots === 'function') createRackSlots();
+
+
     </script>
 
 <script>
@@ -8822,10 +8888,17 @@ panel.addEventListener("click", (e) => {
     return { ok: pts >= threshold, melds, used, pts };
   };
 
-  const tryOpenBotHand = (bot, seat) => {
-    if (!bot || bot.opened) return false;
-    const hand = Array.isArray(bot.hand) ? bot.hand.filter(Boolean) : [];
+    const tryOpenBotHand = (bot, seat) => {
+    if (!bot || bot.opened || bot.__openingLock) return false;
+    // Masada bu botun zaten açılmış peri varsa asla tekrar el açma
+    if (Array.isArray(tableMelds) && tableMelds.some(m => m && m.ownerSeat === seat)) {
+      bot.opened = true;
+      return false;
+    }
+    const hand = Array.isArray(bot.hand) ? bot.hand.filter(t => t && !t.isFakeFill) : [];
     if (hand.length < 11) return false;
+    bot.__openingLock = true;
+
 
     const realOkeys = hand.filter(isOkeyTile);
     const threshold = (typeof currentMinSeriesThreshold === "number" && currentMinSeriesThreshold > 0)
@@ -8874,11 +8947,13 @@ panel.addEventListener("click", (e) => {
 
     if (typeof renderMeldsBoard === "function") try { renderMeldsBoard(); } catch (_) {}
     if (typeof updateThresholdBadge === "function") try { updateThresholdBadge(); } catch (_) {}
-    if (typeof broadcastGameState === "function" && netMode === "host") {
+        if (typeof broadcastGameState === "function" && netMode === "host") {
       try { broadcastGameState(`${bot.name}, ${verifiedPts} puanla el açtı!`); } catch (_) {}
     }
+    bot.__openingLock = false;
     return true;
   };
+
 
 
   const pickBotDiscard = (bot) => {
