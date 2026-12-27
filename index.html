@@ -8166,13 +8166,24 @@ function sortBySeries() {
             });
         };
 
-        window.joinOnlineRoom = function () {
+               window.joinOnlineRoom = function (forcedCode) {
             if (typeof Peer === 'undefined') { alert('PeerJS yüklenemedi.'); return; }
-            const code = (document.getElementById('join-code-input')?.value || '').trim().toUpperCase();
+            const inputEl = document.getElementById('join-code-input');
+            const code = String(
+                forcedCode ||
+                inputEl?.value ||
+                roomCode ||
+                localStorage.getItem('okey101_last_room') ||
+                ''
+            ).trim().toUpperCase();
             if (code.length < 4) { showToast?.('Lütfen 4 haneli oda kodunu gir.'); return; }
+            if (inputEl && !inputEl.value) inputEl.value = code;
             if (typeof cleanupPeer === 'function') cleanupPeer();
             resetLeftTakeTracker();
-            netMode = 'client'; roomCode = code;
+            netMode = 'client';
+            roomCode = code;
+            try { localStorage.setItem('okey101_last_room', code); } catch (_) {}
+
             const myName = typeof getPlayerNameInput === 'function' ? getPlayerNameInput() : 'Oyuncu';
             const statusEl = document.getElementById('lobby-status-text');
             if (statusEl) statusEl.innerText = `${roomCode} odasına bağlanılıyor...`;
@@ -8196,16 +8207,17 @@ function sortBySeries() {
 
                       if (!window.__mabedClientVisibilityBound) {
             window.__mabedClientVisibilityBound = true;
-            const autoRejoinOnReturn = () => {
-                if (document.hidden || netMode !== 'client' || !roomCode) return;
+                        const autoRejoinOnReturn = () => {
+                const savedRoom = (roomCode || localStorage.getItem('okey101_last_room') || '').trim().toUpperCase();
+                if (document.hidden || netMode !== 'client' || savedRoom.length < 4) return;
                 unlockTurnAudio();
                 const lobbyModal = document.getElementById('lobby-modal');
                 if (lobbyModal) lobbyModal.style.display = 'none';
-                
+
                 if (!hostConn || !hostConn.open || window.__needsSilentReconnect) {
                     window.__needsSilentReconnect = false;
                     showToast?.('Masaya yeniden bağlanılıyor...');
-                    window.joinOnlineRoom();
+                    window.joinOnlineRoom(savedRoom);
                     return;
                 }
                 let pongReceived = false;
@@ -8214,17 +8226,18 @@ function sortBySeries() {
                     hostConn.on('data', onPong);
                     hostConn.send({ type: 'PING', ts: Date.now() });
                 } catch (_) {
-                    window.joinOnlineRoom();
+                    window.joinOnlineRoom(savedRoom);
                     return;
                 }
                 setTimeout(() => {
                     try { hostConn.off('data', onPong); } catch (_) {}
-                    if (!pongReceived && netMode === 'client' && roomCode) {
+                    if (!pongReceived && netMode === 'client') {
                         showToast?.('Bağlantı tazeleniyor...');
-                        window.joinOnlineRoom();
+                        window.joinOnlineRoom(savedRoom);
                     }
                 }, 1000);
             };
+
                        document.addEventListener('visibilitychange', autoRejoinOnReturn);
             window.addEventListener('focus', autoRejoinOnReturn);
         }
