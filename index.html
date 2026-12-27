@@ -3077,7 +3077,7 @@ function applyPenalty(seatIndex, amount, reason, isInGamePenalty = true) {
 
         // --- HOST İŞLEM MOTORU ---
         let hostTurnHasDrawn = false;
-        function processDrawDeck(seatIdx, targetSlot = null) {
+  function processDrawDeck(seatIdx, targetSlot = null) {
             if (seatIdx !== currentTurnSeat || hostTurnHasDrawn || deck.length === 0) return;
             hostTurnHasDrawn = true;
             const drawn = deck.pop();
@@ -3087,10 +3087,10 @@ function applyPenalty(seatIndex, amount, reason, isInGamePenalty = true) {
             window.__lastDropTargetSlot = null;
 
             players[seatIdx].tileCount += 1;
-            if (players[seatIdx] && players[seatIdx].isBot) {
+            if (players[seatIdx]) {
                 players[seatIdx].hand = Array.isArray(players[seatIdx].hand) ? players[seatIdx].hand.filter(Boolean) : [];
                 players[seatIdx].hand.push(drawn);
-                players[seatIdx].tileCount = players[seatIdx].hand.length;
+                if (players[seatIdx].isBot) players[seatIdx].tileCount = players[seatIdx].hand.length;
             }
             window.__lastLeftTake = null;
 
@@ -3104,7 +3104,7 @@ function applyPenalty(seatIndex, amount, reason, isInGamePenalty = true) {
             broadcastGameState();
         }
 
-     function processDrawLeft(seatIdx, targetSlot = null) {
+        function processDrawLeft(seatIdx, targetSlot = null) {
             if (seatIdx !== currentTurnSeat || hostTurnHasDrawn) return;
             const leftSeat = (seatIdx - 1 + maxSeats) % maxSeats;
             const leftPile = players[leftSeat].discardPile;
@@ -3118,10 +3118,10 @@ function applyPenalty(seatIndex, amount, reason, isInGamePenalty = true) {
             window.__lastDropTargetSlot = null;
 
             players[seatIdx].tileCount += 1;
-            if (players[seatIdx] && players[seatIdx].isBot) {
+            if (players[seatIdx]) {
                 players[seatIdx].hand = Array.isArray(players[seatIdx].hand) ? players[seatIdx].hand.filter(Boolean) : [];
                 players[seatIdx].hand.push(drawn);
-                players[seatIdx].tileCount = players[seatIdx].hand.length;
+                if (players[seatIdx].isBot) players[seatIdx].tileCount = players[seatIdx].hand.length;
             }
 
             const matchedDiscard = (lastDiscardInfo && lastDiscardInfo.tile && lastDiscardInfo.tile.id === drawn.id)
@@ -3165,7 +3165,7 @@ function applyPenalty(seatIndex, amount, reason, isInGamePenalty = true) {
                 tookFromLeftTile = drawn;
                 placeDrawnTileInRack(drawn, resolvedSlot);
                 hasDrawnThisTurn = true;
-                showToast("Yandan taş aldın! Bu tur el açamazsan taşı sol tarafa geri bırakmalısın.");
+                showToast('Yandan taş aldın! Bu tur el açamazsan taşı sol tarafa geri bırakmalısın.');
             } else {
                 const conn = clientConns[players[seatIdx].peerId];
                 if (conn) conn.send({ type: 'DRAWN_TILE', tile: drawn, fromLeft: true, targetSlot: resolvedSlot });
@@ -3173,7 +3173,7 @@ function applyPenalty(seatIndex, amount, reason, isInGamePenalty = true) {
             broadcastGameState(`${players[seatIdx].name}, ${players[leftSeat].name}'in taşını aldı.`);
         }
 
-       function processOpenHand(seatIdx, newMelds, modeUsed, totalVal, tileCountAfter, usedLeftTileId = null) {
+        function processOpenHand(seatIdx, newMelds, modeUsed, totalVal, tileCountAfter, usedLeftTileId = null) {
             if (seatIdx !== currentTurnSeat || !hostTurnHasDrawn) return;
             const p = players[seatIdx];
             if (!p || !Array.isArray(newMelds) || !newMelds.length) return;
@@ -3273,15 +3273,13 @@ function applyPenalty(seatIndex, amount, reason, isInGamePenalty = true) {
                 tableMelds.push(m);
             });
 
-                                   p.opened = true;
+            p.opened = true;
             p.tileCount = tileCountAfter;
-            if (Array.isArray(p.hand) && Array.isArray(melds)) {
+            if (Array.isArray(p.hand) && Array.isArray(newMelds)) {
                 const usedIds = new Set();
-                melds.forEach(m => (m.tiles || []).forEach(t => { if (t && t.id) usedIds.add(t.id); }));
+                newMelds.forEach(m => (m.tiles || []).forEach(t => { if (t && t.id) usedIds.add(t.id); }));
                 p.hand = p.hand.filter(t => t && !usedIds.has(t.id));
             }
-
-
 
             let toastMsg = `${p.name} masaya per indirdi.`;
             if (modeUsed === 'pair') {
@@ -3293,7 +3291,7 @@ function applyPenalty(seatIndex, amount, reason, isInGamePenalty = true) {
                     currentMinPairsThreshold = Math.min(nextPair, maxPair);
                     // Siler (-101): 7 ve üzeri çiftle açana açtığı anda 101 silinir (her zaman açıktır)
                     if (totalVal >= 7) {
-                        applyPenalty(seatIdx, -101, "7+ Çift Siler Ödülü (-101)", false);
+                        applyPenalty(seatIdx, -101, '7+ Çift Siler Ödülü (-101)', false);
                     }
                     lastOpenerText = `${p.name} (${totalVal} Çift)`;
                     toastMsg = `${p.name}, ${totalVal} çift ile el açtı! (Yeni baraj: ${currentMinPairsThreshold} Çift)`;
@@ -3310,13 +3308,14 @@ function applyPenalty(seatIndex, amount, reason, isInGamePenalty = true) {
                     toastMsg = `${p.name}, ${totalVal} puanla el açtı! (Yeni baraj: ${currentMinSeriesThreshold} Seri)`;
                 }
             }
+
             if (typeof updateThresholdBadge === 'function') updateThresholdBadge();
 
             // Son taş atmadan tek seferde elden bittiyse
             if (tileCountAfter === 0 && p.opened) {
                 const isElden = !wasAlreadyOpened && nobodyOpenedBefore;
                 const bonus = (isElden || p.openedByPairs) ? -202 : -101;
-                const label = isElden ? "Elden bitirdi (-202)!" : (p.openedByPairs ? "Çift açıp bitirdi (-202)!" : "Elini bitirdi (-101)!");
+                const label = isElden ? 'Elden bitirdi (-202)!' : (p.openedByPairs ? 'Çift açıp bitirdi (-202)!' : 'Elini bitirdi (-101)!');
                 applyPenalty(seatIdx, bonus, label, false);
                 pendingRoundEnd = true;
                 triggerRoundEndPenalties(seatIdx, `${p.name} ELİ BİTİRDİ!`, p.name, {
@@ -3328,7 +3327,6 @@ function applyPenalty(seatIndex, amount, reason, isInGamePenalty = true) {
             }
             broadcastGameState(toastMsg);
         }
-
         function processLayOff(seatIdx, meldId, newMeldTiles, stoleOkey, tileCountAfter) {
             if (seatIdx !== currentTurnSeat || !hostTurnHasDrawn) return;
             let meld = tableMelds.find(m => m && m.id === meldId);
