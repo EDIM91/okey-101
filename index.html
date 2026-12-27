@@ -1854,13 +1854,28 @@
         };
         let flipTargetIndex = null;
 
-        window.addEventListener('DOMContentLoaded', () => {
+                window.addEventListener('DOMContentLoaded', () => {
             const params = new URLSearchParams(window.location.search);
-            const r = params.get('room');
+            const r = params.get('room') || localStorage.getItem('okey101_last_room');
             if (r) document.getElementById('join-code-input').value = r.toUpperCase();
             const savedName = localStorage.getItem('okey101_name');
             if (savedName) document.getElementById('player-name-input').value = savedName;
+
+            // Sayfa arka planda yenilendiyse ve son 2 saat içinde bir odaya girildiyse otomatik bağlan
+            const activeRoom = (localStorage.getItem('okey101_active_room') || '').trim().toUpperCase();
+            const activeAt = Number(localStorage.getItem('okey101_active_at') || 0);
+            if (activeRoom.length >= 4 && (Date.now() - activeAt < 7200000)) {
+                const lobbyModal = document.getElementById('lobby-modal');
+                if (lobbyModal) lobbyModal.style.display = 'none';
+                showToast?.(`${activeRoom} odasına otomatik bağlanılıyor...`);
+                setTimeout(() => {
+                    if (typeof window.joinOnlineRoom === 'function') {
+                        window.joinOnlineRoom(activeRoom);
+                    }
+                }, 400);
+            }
         });
+
 
         function getPlayerNameInput() {
             const val = (document.getElementById('player-name-input').value || '').trim();
@@ -1910,7 +1925,10 @@
             ];
         };
 
-        function cleanupPeer() {
+               function cleanupPeer(keepActiveRoom = false) {
+            if (!keepActiveRoom) {
+                try { localStorage.removeItem('okey101_active_room'); } catch (_) {}
+            }
             stopVoiceChat();
             if (peer) {
                 try { peer.destroy(); } catch (e) {}
@@ -1919,6 +1937,7 @@
             hostConn = null;
             clientConns = {};
         }
+
 
         if (!window.__mabedBgReconnectBound) {
             window.__mabedBgReconnectBound = true;
@@ -8180,9 +8199,14 @@ function sortBySeries() {
             if (inputEl && !inputEl.value) inputEl.value = code;
             if (typeof cleanupPeer === 'function') cleanupPeer();
             resetLeftTakeTracker();
-            netMode = 'client';
+                       netMode = 'client';
             roomCode = code;
-            try { localStorage.setItem('okey101_last_room', code); } catch (_) {}
+            try {
+                localStorage.setItem('okey101_last_room', code);
+                localStorage.setItem('okey101_active_room', code);
+                localStorage.setItem('okey101_active_at', String(Date.now()));
+            } catch (_) {}
+
 
             const myName = typeof getPlayerNameInput === 'function' ? getPlayerNameInput() : 'Oyuncu';
             const statusEl = document.getElementById('lobby-status-text');
