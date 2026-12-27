@@ -995,11 +995,25 @@
     font-size: calc(11px * var(--discard-zoom, 1));
 }
 
-.corner-mini-box.active-turn {
-    border-color: #00e676;
-    box-shadow: 0 0 12px rgba(0, 230, 118, 0.65);
-    background: rgba(0, 230, 118, 0.16);
+.corner-mini-box.active-turn,
+.meld-player-col.active-seat-col {
+    border-color: #00e676 !important;
+    box-shadow: 0 0 12px rgba(0, 230, 118, 0.55) !important;
+    background: rgba(0, 230, 118, 0.12) !important;
 }
+
+.discard-slot .tile {
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.55), 0 0 0 1.5px rgba(255, 235, 59, 0.55) !important;
+}
+
+.pair-badge-tag {
+    background: #7c3aed !important;
+    color: #ffffff !important;
+    padding: 1px 5px !important;
+    border-radius: 4px !important;
+    font-weight: 800 !important;
+}
+
 
 /* Açılan Perler Alanı */
 .melds-columns-grid {
@@ -1446,14 +1460,58 @@
     }
 }
 
-       @media screen and (orientation: portrait) {
-            .top-bar { padding: 3px 6px; gap: 3px; justify-content: center; text-align: center; }
-            .status-badges { font-size: 10px; gap: 3px; }
-            .score-badge { padding: 2px 5px; font-size: 9.5px; }
-            .btn-group .btn { padding: 3.5px 6px; font-size: 10px; }
-            .corner-mini-box { min-width: calc(74px * var(--discard-zoom)); max-width: calc(135px * var(--discard-zoom)); height: calc(44px * var(--discard-zoom)); padding: 2px 5px; }
-            .corner-mini-box .discard-slot { width: calc(28px * var(--discard-zoom)); height: calc(36px * var(--discard-zoom)); }
-            .table-wrapper { padding: 48px 6px 3px 6px; }
+         #top-dropdown-menu {
+            display: none;
+            position: absolute;
+            right: 0;
+            top: 115%;
+            background: #0f172a;
+            border: 1px solid #334155;
+            border-radius: 8px;
+            padding: 6px;
+            flex-direction: column;
+            gap: 5px;
+            z-index: 999;
+            min-width: 150px;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.6);
+        }
+        #top-dropdown-menu .btn {
+            width: 100%;
+            text-align: left;
+            padding: 6px 9px;
+            font-size: 11px;
+        }
+
+               @media screen and (orientation: portrait) {
+            .top-bar {
+                padding: 4px 6px;
+                gap: 4px;
+                flex-wrap: nowrap;
+                justify-content: space-between;
+                align-items: center;
+                max-height: 40px;
+                overflow: visible;
+            }
+            .status-badges {
+                font-size: 10px;
+                gap: 3px;
+                flex: 1 1 auto;
+                min-width: 0;
+            }
+            .turn-badge-box {
+                white-space: nowrap;
+                font-size: 9.5px !important;
+                padding: 3px 5px !important;
+            }
+            .score-badge { padding: 2px 4px; font-size: 9px; white-space: nowrap; }
+            .btn-group { flex-wrap: nowrap; gap: 2.5px !important; flex-shrink: 0; }
+            .btn-group > .btn, .top-menu-wrap > .btn { padding: 3.5px 5px !important; font-size: 9.5px !important; white-space: nowrap; }
+
+                        .corner-mini-box { min-width: calc(68px * var(--discard-zoom)); max-width: calc(128px * var(--discard-zoom)); height: calc(38px * var(--discard-zoom)); padding: 2px 5px; }
+            .corner-mini-box .discard-slot { width: calc(24px * var(--discard-zoom)); height: calc(31px * var(--discard-zoom)); }
+            .corner-mini-box .discard-slot .tile { max-width: calc(22px * var(--discard-zoom)); font-size: calc(10px * var(--discard-zoom)); }
+            .table-wrapper { padding: 50px 6px 3px 6px; }
+
             .melds-columns-grid {
                 grid-template-columns: repeat(2, minmax(0, 1fr));
                 grid-template-rows: repeat(2, minmax(0, 1fr));
@@ -1494,45 +1552,123 @@
                 font-size: 4.5px;
             }
             .bottom-play-zone { padding: 0 4px 3px 4px; }
-            .rack-column-wrapper .center-table-hub { padding: 2.5px 4px !important; gap: 2px; min-width: 0; }
-            .hub-center-group { gap: 4px; min-width: 0; }
-            .hub-side-slot-box { padding: 2px 3px; gap: 2px; min-width: 0; }
+            .rack-column-wrapper .center-table-hub {
+                display: grid !important;
+                grid-template-columns: 64px 1fr 56px !important;
+                align-items: center !important;
+                padding: 3px 5px !important;
+                gap: 4px !important;
+                min-width: 0;
+            }
+            .hub-center-group {
+                position: relative !important;
+                display: flex !important;
+                justify-content: center !important;
+                align-items: center !important;
+                width: 100% !important;
+                gap: 6px !important;
+                min-width: 0;
+            }
+            .hub-side-slot-box {
+                display: flex !important;
+                flex-direction: column !important;
+                align-items: center !important;
+                justify-content: center !important;
+                padding: 2px !important;
+                gap: 2px !important;
+                min-width: 0;
+            }
             .rack-column-wrapper .center-table-hub .discard-slot,
-            .rack-column-wrapper .center-table-hub .deck-pile { width: calc(26px * var(--discard-zoom)); height: calc(34px * var(--discard-zoom)); font-size: calc(10px * var(--discard-zoom)); }
+            .rack-column-wrapper .center-table-hub .deck-pile { width: calc(27px * var(--discard-zoom)); height: calc(35px * var(--discard-zoom)); font-size: calc(10.5px * var(--discard-zoom)); }
             .meld-player-col:empty { display: none; }
-            .rack-column-wrapper .center-table-hub .area-label { font-size: 8.5px; }
+            .rack-column-wrapper .hub-center-group .area-label { display: none !important; }
+            .rack-column-wrapper #left-discard-label {
+                display: block !important;
+                font-size: 8px !important;
+                line-height: 1.1 !important;
+                text-align: center !important;
+                max-width: 62px !important;
+                white-space: nowrap !important;
+                overflow: hidden !important;
+                text-overflow: ellipsis !important;
+            }
+            .rack-column-wrapper #right-discard-label {
+                display: block !important;
+                font-size: 8px !important;
+                line-height: 1.1 !important;
+                color: #cbd5e1 !important;
+            }
+            .rack-column-wrapper .center-turn-pill {
+                position: absolute !important;
+                left: 2px !important;
+                display: flex !important;
+                flex-direction: column !important;
+                align-items: center !important;
+                justify-content: center !important;
+                line-height: 1.1 !important;
+                padding: 3px 6px !important;
+                border-radius: 8px !important;
+                white-space: nowrap !important;
+            }
+            .rack-column-wrapper .center-turn-pill .pill-main {
+                font-size: 8.5px !important;
+                font-weight: 800 !important;
+            }
+            .rack-column-wrapper .center-turn-pill .pill-sub {
+                font-size: 8px !important;
+                font-weight: 700 !important;
+                opacity: 0.92;
+            }
             .rack-container { padding: 3px 2px; }
             .rack-row { gap: 1.5px; padding: 2px; }
-            .slot { height: clamp(35px, 5.8dvh, 46px); }
+            .slot { height: clamp(36px, 6dvh, 48px); }
             .rack-bottom-actions .btn { padding: 4.5px 12px; font-size: 11px; }
         }
-
         @media screen and (orientation: landscape) and (max-height: 520px) {
-            .top-bar { flex-wrap: nowrap; padding: 2px 6px; gap: 4px; overflow-x: auto; scrollbar-width: none; justify-content: flex-start; }
-            .top-bar::-webkit-scrollbar { display: none; }
-            .status-badges { flex-wrap: nowrap; flex-shrink: 0; font-size: 9.5px; gap: 3px; }
-            .btn-group { flex-wrap: nowrap; flex-shrink: 0; gap: 3px; }
-            .btn-group .btn, .score-badge { padding: 2px 5px; font-size: 9.5px; white-space: nowrap; flex-shrink: 0; }
-            .corner-mini-box { height: calc(40px * var(--discard-zoom)); max-width: min(148px, 24vw); padding: 2px 5px; }
-            .corner-mini-box .discard-slot { width: calc(26px * var(--discard-zoom)); height: calc(33px * var(--discard-zoom)); }
-            .table-wrapper { padding: 43px 6px 2px 6px; }
+            .top-bar { flex-wrap: nowrap; padding: 2px 8px; gap: 4px; overflow: visible; justify-content: space-between; }
+            .status-badges { flex-wrap: nowrap; flex-shrink: 0; font-size: 10px; gap: 4px; }
+            .btn-group { flex-wrap: nowrap; flex-shrink: 0; gap: 4px; }
+            .btn-group > .btn, .top-menu-wrap > .btn, .score-badge { padding: 2.5px 7px; font-size: 10px; white-space: nowrap; flex-shrink: 0; }
+            .corner-mini-box { height: calc(40px * var(--discard-zoom)); max-width: min(156px, 24vw); padding: 2px 6px; }
+            .corner-mini-box .discard-slot { width: calc(27px * var(--discard-zoom)); height: calc(34px * var(--discard-zoom)); }
+            .table-wrapper { padding: 39px 8px 2px 8px !important; }
+            .melds-board { padding: 3px 5px !important; }
             .melds-columns-grid {
                 display: grid;
                 grid-template-columns: repeat(2, minmax(0, 1fr));
                 grid-template-rows: repeat(2, minmax(0, 1fr));
                 height: 100%;
-                gap: 3px 5px;
+                gap: 4px 6px;
             }
-            .meld-player-col { min-width: 0; min-height: 0; overflow: auto; }
-            .rack-column-wrapper .center-table-hub { padding: 2px 6px !important; gap: 6px; }
+            .meld-player-col {
+                min-width: 0;
+                min-height: 0;
+                overflow: auto;
+                gap: 4px 6px !important;
+                padding: 3px 6px !important;
+            }
+            .meld-series-wrap {
+                gap: 4px 6px !important;
+            }
+            .bottom-play-zone {
+                width: 100% !important;
+                max-width: 100% !important;
+                padding: 0 6px 3px 6px !important;
+            }
+            .rack-column-wrapper {
+                width: 98% !important;
+                max-width: 98% !important;
+                margin: 0 auto !important;
+            }
+            .rack-column-wrapper .center-table-hub { padding: 2px 8px !important; gap: 8px; }
             .rack-column-wrapper .center-table-hub .discard-slot,
-            .rack-column-wrapper .center-table-hub .deck-pile { width: calc(28px * var(--discard-zoom)); height: calc(34px * var(--discard-zoom)); font-size: calc(10.5px * var(--discard-zoom)); }
-            .rack-mini-score { font-size: 9.5px; padding: 1px 8px; }
-            .rack-container { padding: 2px 3px; }
-            .rack-row { padding: 2px; margin-bottom: 2px; }
-            .slot { height: clamp(29px, 8.4dvh, 39px); }
-            .tile { font-size: clamp(11px, 2.4vw, 14px); }
-            .rack-bottom-actions .btn { padding: 3px 11px; font-size: 10.5px; }
+            .rack-column-wrapper .center-table-hub .deck-pile { width: calc(28px * var(--discard-zoom)); height: calc(35px * var(--discard-zoom)); font-size: calc(11px * var(--discard-zoom)); }
+            .rack-mini-score { font-size: 10px; padding: 1.5px 9px; }
+            .rack-container { width: 100% !important; padding: 3px 4px !important; }
+            .rack-row { gap: 2.5px !important; padding: 2.5px !important; margin-bottom: 2.5px !important; }
+            .slot { height: clamp(29px, 8.2dvh, 38px) !important; }
+            .tile { font-size: clamp(12px, 2.4vw, 15px) !important; }
+            .rack-bottom-actions .btn { padding: 3.5px 13px; font-size: 11px; }
         }
 
         @media (max-width: 768px) and (orientation: portrait) {
@@ -1548,7 +1684,7 @@
                 z-index: 20;
             }
 
-           /* Taşın yaklaşıldığı / üzerine gelinen seri per: gerçek büyüteç odağı */
+            /* Taşın yaklaşıldığı / üzerine gelinen seri per: gerçek büyüteç odağı */
             #melds-board.meld-magnifier-active .meld-group.meld-lens-focus:not(.pair-meld) {
                 transform: scale(1.32);
                 transform-origin: left center;
@@ -1571,7 +1707,7 @@
             box-shadow: 0 0 0 2px rgba(255, 235, 59, 0.55), 0 0 18px 4px rgba(0, 230, 118, 0.9) !important;
             animation: discardTurnBeacon 1.15s ease-in-out infinite;
         }
-       .deck-pile.turn-glow,
+        .deck-pile.turn-glow,
         .deck-area.turn-glow .deck-pile {
             border-color: #ffeb3b !important;
             box-shadow: 0 0 0 2px rgba(255, 235, 59, 0.65), 0 0 18px 4px rgba(0, 230, 118, 0.92) !important;
@@ -1722,12 +1858,17 @@
         </div>
         <div class="btn-group">
             <button class="btn btn-open" id="open-hand-btn" onclick="openHandFromRack()" disabled>El Aç (101)</button>
-            <button class="btn btn-mode katlamali" id="mode-btn" onclick="toggleGameMode()">Mod: Katlamalı</button>
-            <button class="btn btn-penalty-on" id="penalty-mode-btn" onclick="togglePenaltyMode()">Cezalı: Açık</button>
-            <button class="btn" onclick="openScoreboard()">Sonuç</button>
-<button class="btn" id="mic-btn" onclick="toggleVoiceChat()">🎤 Mic.: Kapalı</button>
-<button class="btn btn-lobby" onclick="toggleLobbyModal(true)">Oda</button>
-<button class="btn btn-fs" id="fullscreen-btn" onclick="toggleFullScreen()">⛶ Tam Ekran</button>
+            <button class="btn" id="mic-btn" onclick="toggleVoiceChat()">🎤 Mic.: Kapalı</button>
+            <button class="btn btn-lobby" onclick="toggleLobbyModal(true)">Oda</button>
+            <div class="top-menu-wrap" style="position:relative; display:inline-block;">
+                <button class="btn" id="top-menu-toggle" onclick="const m=document.getElementById('top-dropdown-menu'); m.style.display=(m.style.display==='flex'?'none':'flex');">☰ Menü</button>
+                <div id="top-dropdown-menu">
+                    <button class="btn btn-mode katlamali" id="mode-btn" onclick="toggleGameMode()">Katlamalı</button>
+                    <button class="btn btn-penalty-on" id="penalty-mode-btn" onclick="togglePenaltyMode()">Cezalı</button>
+                    <button class="btn" onclick="openScoreboard(); document.getElementById('top-dropdown-menu').style.display='none';">📊 Sonuç Tablosu</button>
+                    <button class="btn btn-fs" id="fullscreen-btn" onclick="toggleFullScreen(); document.getElementById('top-dropdown-menu').style.display='none';">⛶ Tam Ekran</button>
+                </div>
+            </div>
         </div>
     </div>
 
@@ -1742,14 +1883,12 @@
         </div>
     </div>
 
-
-
     <div class="bottom-play-zone">
         <div class="rack-column-wrapper">
             <div class="center-table-hub" id="center-table-hub">
                 <div class="hub-side-slot-box" id="left-discard-zone" style="touch-action:none;" title="Sol yanındaki oyuncunun attığı taşı tıkla, ıstakaya sürükle veya geri bırak">
                     <div id="left-discard-slot" class="discard-slot left-discard-slot"></div>
-                    <span class="area-label" id="left-discard-label">Sol Taş<br>(Çek / Geri Bırak)</span>
+                    <span class="area-label" id="left-discard-label">Sol Taş</span>
                 </div>
 
                 <div class="hub-center-group">
@@ -1761,12 +1900,12 @@
 
                     <div class="deck-area">
                         <div id="deck-pile" class="deck-pile">106</div>
-                        <span class="area-label">Yerden Çek<br>(Tıkla/Sürükle)</span>
+                        <span class="area-label">Yerden Çek</span>
                     </div>
                 </div>
 
                 <div class="hub-side-slot-box" id="right-discard-zone" title="Taşı buraya veya ıstakanın sağına sürükle">
-                    <span class="area-label" id="right-discard-label">Sağa At<br>(Sürükle)</span>
+                    <span class="area-label" id="right-discard-label">Sağa At</span>
                     <div id="discard-slot" class="discard-slot"></div>
                 </div>
             </div>
@@ -1786,7 +1925,7 @@
                 <div class="rack-row" id="row-1"></div>
             </div>
             <div class="rack-bottom-actions">
-                <span id="threshold-badge" class="baraj-pill">Baraj: 34 (101) Seri | 5 Çift</span>
+                <span id="threshold-badge" class="baraj-pill">Baraj: 34(101) - Çift: 5</span>
                 <button class="btn" onclick="sortBySeries()">Seri Diz</button>
                 <button class="btn" onclick="sortByPairs()">Çift Diz</button>
             </div>
@@ -3941,7 +4080,7 @@ function openScoreboard(winnerTitle = '') {
             document.body.classList.toggle('multiplayer-active', Array.isArray(players) && players.length > 1);
         }
 
-        function fitPcMeldTiles() {
+                function fitPcMeldTiles() {
             const board = document.getElementById('melds-board');
             if (!board) return;
             const cols = board.querySelectorAll('.meld-player-col');
@@ -3963,6 +4102,8 @@ function openScoreboard(winnerTitle = '') {
                     { w: 15, h: 21, fs: 8, dot: 2.5, fake: 4.8 },
                     { w: 12.5, h: 17.5, fs: 7, dot: 2.2, fake: 4.3 }
                 ];
+
+
 
             cols.forEach(col => {
                 const tiles = col.querySelectorAll('.meld-tile');
@@ -4560,10 +4701,16 @@ function openScoreboard(winnerTitle = '') {
                 badge.innerText = mine ? phaseText : otherText;
                 badge.classList.toggle('turn-active', mine);
             }
-            if (centerPill) {
-                centerPill.textContent = mine ? phaseText : otherText;
+                       if (centerPill) {
+                if (mine) {
+                    const subAct = hasDrawnThisTurn ? 'Taş At' : 'Taş Çek';
+                    centerPill.innerHTML = `<span class="pill-main">Sıra Sende</span><span class="pill-sub">${subAct}</span>`;
+                } else {
+                    centerPill.innerHTML = `<span class="pill-main">Sıra:</span><span class="pill-sub">${activePlayer ? activePlayer.name : '-'}</span>`;
+                }
                 centerPill.classList.toggle('visible', true);
             }
+
             if (meldsBoard) meldsBoard.classList.toggle('is-my-turn', mine);
             syncDiscardTurnLights(currentTurnSeat, mine);
             if (typeof syncProminentTurnUI === 'function') syncProminentTurnUI(currentTurnSeat, phaseText, mine);
@@ -5378,13 +5525,18 @@ const OKEY101_RULES = Object.freeze({
                 leftArea.classList.toggle('active-turn', currentTurnSeat === leftSeat);
             }
 
-            const rightArea = document.getElementById('right-discard-zone');
+                       const rightArea = document.getElementById('right-discard-zone');
             const pMe = players[mySeatIndex];
             if (rightArea && pMe) {
                 const rightLbl = document.getElementById('right-discard-label');
                 if (rightLbl) rightLbl.innerHTML = `Sağa At<br><span style="color:#ffeb3b;font-size:8.5px;">${pMe.totalScore ?? 0}p</span>`;
                 rightArea.classList.toggle('active-turn', currentTurnSeat === mySeatIndex);
             }
+
+            // Orta masadaki oyuncu kutularında da sırası geleni vurgula
+            document.querySelectorAll('.meld-player-col').forEach(col => {
+                col.classList.toggle('active-seat-col', Number(col.dataset.seat) === currentTurnSeat);
+            });
         }
 
         window.__v30OpeningSnapshot = window.__v30OpeningSnapshot || {};
@@ -5424,11 +5576,12 @@ const OKEY101_RULES = Object.freeze({
                 }
                 window.__v30OpeningSnapshot[seatIdx] = snap;
             }
-            if (snap.mode === 'pair') {
-                return `<span class="meld-opening-badge">${snap.pairs} Çift<small>(${snap.points})</small></span>`;
+            if (snap.mode === 'pair' || players[seatIdx]?.openedByPairs) {
+                return `<span class="meld-opening-badge pair-badge-tag">ÇİFT • ${snap.pairs || 5}<small>(${snap.points || 100})</small></span>`;
             }
             return `<span class="meld-opening-badge">${snap.div3}<small>(${snap.points})</small></span>`;
         }
+
 
 function renderMeldsBoard() {
             const board = document.getElementById('melds-board');
@@ -6580,15 +6733,15 @@ console.log('LAYOFF_DEBUG', {
             return { replaced: false };
         }
 
-       function updateThresholdBadge() {
+               function updateThresholdBadge() {
             const thBadge = document.getElementById('threshold-badge');
             if (!thBadge) return;
             const practicalSeries = Math.ceil(currentMinSeriesThreshold / 3);
-            const openerSuffix = lastOpenerText ? ` | ${String(lastOpenerText).trim()}` : '';
-            thBadge.innerText = `Baraj: ${practicalSeries} (${currentMinSeriesThreshold}) Seri | ${currentMinPairsThreshold} Çift${openerSuffix}`;
+            thBadge.innerText = `Baraj: ${practicalSeries}(${currentMinSeriesThreshold}) - Çift: ${currentMinPairsThreshold}`;
             if (lastOpenerText) thBadge.classList.add('opened');
             else thBadge.classList.remove('opened');
         }
+
 
         function updateOpenStatusBadge() {
             const badge = document.getElementById('open-status-badge');
