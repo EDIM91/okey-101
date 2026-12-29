@@ -8809,51 +8809,59 @@ function sortBySeries() {
 
 <!-- MABED_V15_LAB_LINK_START -->
 <div id="mabedLabPanel" style="position:fixed;right:12px;bottom:12px;z-index:99999;background:#11161b;color:#f1f5f9;border:1px solid #475569;border-radius:10px;padding:10px;width:336px;font:12px/1.35 system-ui,sans-serif;box-shadow:0 12px 30px rgba(0,0,0,.5);display:none;">
-  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+  <div id="mabedLabHeader" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:6px;">
     <strong id="mabedLabTitle">Lab</strong>
-    <button id="mabedLabClose" type="button" style="background:#334155;color:#fff;border:0;border-radius:6px;padding:2px 8px;cursor:pointer;">X</button>
+    <div style="display:flex;gap:4px;align-items:center;">
+      <button id="mabedLabSwitchMode" type="button" style="background:#1e293b;color:#38bdf8;border:1px solid #334155;border-radius:6px;padding:2px 7px;font-size:11px;cursor:pointer;">Kural Testine Geç</button>
+      <button id="mabedLabMinBtn" type="button" title="Küçült / Büyüt" style="background:#334155;color:#fff;border:0;border-radius:6px;padding:2px 8px;font-weight:bold;cursor:pointer;">-</button>
+      <button id="mabedLabClose" type="button" title="Kapat" style="background:#334155;color:#fff;border:0;border-radius:6px;padding:2px 8px;cursor:pointer;">X</button>
+    </div>
   </div>
 
-  <!-- SAHNE KURUCU -->
-  <div id="mabedLabSceneGrid" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
-    <button type="button" data-lab="putLeftTile" style="padding:6px;border:0;border-radius:6px;background:#2563eb;color:#fff;cursor:pointer;">Sol Yuvaya Islek Tas Koy</button>
-    <button type="button" data-lab="takeLeftTile" style="padding:6px;border:0;border-radius:6px;background:#0284c7;color:#fff;cursor:pointer;">Soldan Tas Al</button>
+  <div id="mabedLabBody">
+    <!-- SAHNE KURUCU -->
+    <div id="mabedLabSceneGrid" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+      <button type="button" data-lab="putLeftTile" style="padding:6px;border:0;border-radius:6px;background:#2563eb;color:#fff;cursor:pointer;">Sol Yuvaya Islek Tas Koy</button>
+      <button type="button" data-lab="takeLeftTile" style="padding:6px;border:0;border-radius:6px;background:#0284c7;color:#fff;cursor:pointer;">Soldan Tas Al</button>
 
-    <button type="button" data-lab="putPlayableInRack" style="padding:6px;border:0;border-radius:6px;background:#d97706;color:#fff;cursor:pointer;">Islek Tas</button>
-    <button type="button" data-lab="putOkeyInRack" style="padding:6px;border:0;border-radius:6px;background:#dc2626;color:#fff;cursor:pointer;">Okey Koy</button>
-    <button type="button" data-lab="putFakeOkeyInRack" style="grid-column:1 / -1;padding:6px;border:0;border-radius:6px;background:#9a3412;color:#fff;cursor:pointer;">Sahte Okey Koy</button>
+      <button type="button" data-lab="putPlayableInRack" style="padding:6px;border:0;border-radius:6px;background:#d97706;color:#fff;cursor:pointer;">Islek Tas</button>
+      <button type="button" data-lab="putOkeyInRack" style="padding:6px;border:0;border-radius:6px;background:#dc2626;color:#fff;cursor:pointer;">Okey Koy</button>
+      <button type="button" data-lab="putFakeOkeyInRack" style="grid-column:1 / -1;padding:6px;border:0;border-radius:6px;background:#9a3412;color:#fff;cursor:pointer;">Sahte Okey Koy</button>
 
-    <button type="button" data-lab="putOkeyMeld" style="grid-column:1 / -1;padding:6px;border:0;border-radius:6px;background:#7c3aed;color:#fff;cursor:pointer;">Okeyli Per Kur</button>
-    <button type="button" data-lab="prepare101" style="grid-column:1 / -1;padding:6px;border:0;border-radius:6px;background:#059669;color:#fff;cursor:pointer;">101 Seri Ac Hazirla</button>
+      <button type="button" data-lab="putOkeyMeld" style="grid-column:1 / -1;padding:6px;border:0;border-radius:6px;background:#7c3aed;color:#fff;cursor:pointer;">Okeyli Per Kur</button>
+      <button type="button" data-lab="prepare101" style="grid-column:1 / -1;padding:6px;border:0;border-radius:6px;background:#059669;color:#fff;cursor:pointer;">101 Seri Ac Hazirla</button>
 
-    <button type="button" data-lab="bot1Open5Pairs" style="padding:6px;border:0;border-radius:6px;background:#0f766e;color:#fff;cursor:pointer;">Bot1 5'li Cift Ac</button>
-    <button type="button" data-lab="bot1Open101Series" style="padding:6px;border:0;border-radius:6px;background:#1d4ed8;color:#fff;cursor:pointer;">Bot1 101 Seri Ac</button>
-    <button type="button" data-lab="bot2OpenOkeyMeld" style="padding:6px;border:0;border-radius:6px;background:#6d28d9;color:#fff;cursor:pointer;">Bot2 Okeyli Per Ac</button>
-    <button type="button" data-lab="bot3OpenOkeyPairs" style="padding:6px;border:0;border-radius:6px;background:#be185d;color:#fff;cursor:pointer;">Bot3 Okeyli Cift Ac</button>
+      <button type="button" data-lab="bot1Open5Pairs" style="padding:6px;border:0;border-radius:6px;background:#0f766e;color:#fff;cursor:pointer;">Bot1 5'li Cift Ac</button>
+      <button type="button" data-lab="bot1Open101Series" style="padding:6px;border:0;border-radius:6px;background:#1d4ed8;color:#fff;cursor:pointer;">Bot1 101 Seri Ac</button>
+      <button type="button" data-lab="bot2OpenOkeyMeld" style="padding:6px;border:0;border-radius:6px;background:#6d28d9;color:#fff;cursor:pointer;">Bot2 Okeyli Per Ac</button>
+      <button type="button" data-lab="bot3OpenOkeyPairs" style="padding:6px;border:0;border-radius:6px;background:#be185d;color:#fff;cursor:pointer;">Bot3 Okeyli Cift Ac</button>
 
-    <button type="button" data-lab="runLeftNoOpenDiscard" style="grid-column:1 / -1;padding:6px;border:0;border-radius:6px;background:#b91c1c;color:#fff;cursor:pointer;">Soldan Al -> Acamadan At (+101)</button>
-    <button type="button" data-lab="clearLog" style="grid-column:1 / -1;padding:5px;border:0;border-radius:6px;background:#334155;color:#fff;cursor:pointer;">Log Temizle</button>
+      <button type="button" data-lab="runLeftNoOpenDiscard" style="grid-column:1 / -1;padding:6px;border:0;border-radius:6px;background:#b91c1c;color:#fff;cursor:pointer;">Soldan Al -> Acamadan At (+101)</button>
+      <button type="button" data-lab="clearLog" style="grid-column:1 / -1;padding:5px;border:0;border-radius:6px;background:#334155;color:#fff;cursor:pointer;">Log Temizle</button>
+    </div>
+
+    <!-- KURAL & CEZA TEST (DOGRUDAN PENALTY) -->
+    <div id="mabedLabTestGrid" style="display:none;grid-template-columns:1fr 1fr;gap:6px;">
+      <button type="button" data-lab="penBadOpen" style="padding:6px;border:0;border-radius:6px;background:#dc2626;color:#fff;cursor:pointer;">Hatali Acma (+101)</button>
+      <button type="button" data-lab="penThrowOkey" style="padding:6px;border:0;border-radius:6px;background:#b91c1c;color:#fff;cursor:pointer;">Okey Atma (+101)</button>
+      <button type="button" data-lab="penThrowPlayable" style="padding:6px;border:0;border-radius:6px;background:#ea580c;color:#fff;cursor:pointer;">Islek Atma (+101)</button>
+      <button type="button" data-lab="penOkeyStolen" style="padding:6px;border:0;border-radius:6px;background:#9333ea;color:#fff;cursor:pointer;">Okey Alindi (+101)</button>
+      <button type="button" data-lab="penFeedSeries9" style="padding:6px;border:0;border-radius:6px;background:#d97706;color:#fff;cursor:pointer;">9 ile Acti (+90)</button>
+      <button type="button" data-lab="penFeedPair9" style="padding:6px;border:0;border-radius:6px;background:#b45309;color:#fff;cursor:pointer;">9 Cift Acti (+180)</button>
+      <button type="button" data-lab="siler101" style="padding:6px;border:0;border-radius:6px;background:#0284c7;color:#fff;cursor:pointer;">Siler (-101)</button>
+      <button type="button" data-lab="win101" style="padding:6px;border:0;border-radius:6px;background:#059669;color:#fff;cursor:pointer;">Bitir (-101)</button>
+      <button type="button" data-lab="win202" style="padding:6px;border:0;border-radius:6px;background:#0d9488;color:#fff;cursor:pointer;">Okey/Elden (-202)</button>
+      <button type="button" data-lab="win404" style="padding:6px;border:0;border-radius:6px;background:#0f766e;color:#fff;cursor:pointer;">Elden+Okey (-404)</button>
+      <button type="button" data-lab="openBoard" style="grid-column:1 / -1;padding:6px;border:0;border-radius:6px;background:#334155;color:#fff;cursor:pointer;">Skor / Dokum</button>
+    </div>
+
+    <div id="mabedLabLog" style="margin-top:8px;padding:6px;background:#090d10;border-radius:6px;color:#7dd3fc;max-height:115px;overflow:auto;white-space:pre-line;">Şifreli giriş ile aktif.</div>
   </div>
-
-  <!-- KURAL & CEZA TEST (DOGRUDAN PENALTY) -->
-  <div id="mabedLabTestGrid" style="display:none;grid-template-columns:1fr 1fr;gap:6px;">
-    <button type="button" data-lab="penBadOpen" style="padding:6px;border:0;border-radius:6px;background:#dc2626;color:#fff;cursor:pointer;">Hatali Acma (+101)</button>
-    <button type="button" data-lab="penThrowOkey" style="padding:6px;border:0;border-radius:6px;background:#b91c1c;color:#fff;cursor:pointer;">Okey Atma (+101)</button>
-    <button type="button" data-lab="penThrowPlayable" style="padding:6px;border:0;border-radius:6px;background:#ea580c;color:#fff;cursor:pointer;">Islek Atma (+101)</button>
-    <button type="button" data-lab="penOkeyStolen" style="padding:6px;border:0;border-radius:6px;background:#9333ea;color:#fff;cursor:pointer;">Okey Alindi (+101)</button>
-    <button type="button" data-lab="penFeedSeries9" style="padding:6px;border:0;border-radius:6px;background:#d97706;color:#fff;cursor:pointer;">9 ile Acti (+90)</button>
-    <button type="button" data-lab="penFeedPair9" style="padding:6px;border:0;border-radius:6px;background:#b45309;color:#fff;cursor:pointer;">9 Cift Acti (+180)</button>
-    <button type="button" data-lab="siler101" style="padding:6px;border:0;border-radius:6px;background:#0284c7;color:#fff;cursor:pointer;">Siler (-101)</button>
-    <button type="button" data-lab="win101" style="padding:6px;border:0;border-radius:6px;background:#059669;color:#fff;cursor:pointer;">Bitir (-101)</button>
-    <button type="button" data-lab="win202" style="padding:6px;border:0;border-radius:6px;background:#0d9488;color:#fff;cursor:pointer;">Okey/Elden (-202)</button>
-    <button type="button" data-lab="win404" style="padding:6px;border:0;border-radius:6px;background:#0f766e;color:#fff;cursor:pointer;">Elden+Okey (-404)</button>
-    <button type="button" data-lab="openBoard" style="grid-column:1 / -1;padding:6px;border:0;border-radius:6px;background:#334155;color:#fff;cursor:pointer;">Skor / Dokum</button>
-  </div>
-
-  <div id="mabedLabLog" style="margin-top:8px;padding:6px;background:#090d10;border-radius:6px;color:#7dd3fc;max-height:115px;overflow:auto;white-space:pre-line;">URL parametresiyle aktif.</div>
 </div>
 <script>
 (function(){
+  const LAB_PASS = "0512";
+
   const hideSolo = () => {
     document.querySelectorAll("button,a").forEach(el => {
       const h = (el.getAttribute("onclick") || "") + (el.dataset.action || "");
@@ -8865,20 +8873,108 @@ function sortBySeries() {
   };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", hideSolo);
   else hideSolo();
+  const panel = document.getElementById("mabedLabPanel");
+  const headerEl = document.getElementById("mabedLabHeader");
+  const bodyEl = document.getElementById("mabedLabBody");
+  const minBtn = document.getElementById("mabedLabMinBtn");
+  const titleEl = document.getElementById("mabedLabTitle");
+  const sceneGrid = document.getElementById("mabedLabSceneGrid");
+  const testGrid = document.getElementById("mabedLabTestGrid");
+  const switchBtn = document.getElementById("mabedLabSwitchMode");
+  let currentLabMode = "scene";
+  let isLabMinimized = false;
+
+  const setLabMinimized = (min) => {
+    isLabMinimized = !!min;
+    if (bodyEl) bodyEl.style.display = isLabMinimized ? "none" : "block";
+    if (headerEl) headerEl.style.marginBottom = isLabMinimized ? "0" : "8px";
+    if (panel) {
+      panel.style.width = isLabMinimized ? "auto" : "336px";
+      panel.style.padding = isLabMinimized ? "7px 10px" : "10px";
+    }
+    if (minBtn) minBtn.textContent = isLabMinimized ? "+" : "-";
+  };
+
+  if (minBtn) {
+    minBtn.onclick = () => setLabMinimized(!isLabMinimized);
+  }
+
+  const applyLabMode = (targetMode) => {
+    currentLabMode = targetMode === "test" ? "test" : "scene";
+    const isScene = currentLabMode === "scene";
+    if (titleEl) titleEl.textContent = isScene ? "Sahne Kurucu" : "Kural Test";
+    if (sceneGrid) sceneGrid.style.display = isScene ? "grid" : "none";
+    if (testGrid) testGrid.style.display = isScene ? "none" : "grid";
+    if (switchBtn) switchBtn.textContent = isScene ? "Kural Testine Geç" : "Sahne Kurucuya Geç";
+  };
+
+  if (switchBtn) {
+    switchBtn.onclick = () => {
+      if (isLabMinimized) setLabMinimized(false);
+      applyLabMode(currentLabMode === "scene" ? "test" : "scene");
+    };
+  }
+
+  window.openMabedLabWithPassword = function() {
+    if (!panel || !window.__mabedLab) return;
+    if (sessionStorage.getItem("mabed_lab_unlocked") === "1") {
+      applyLabMode(currentLabMode);
+      setLabMinimized(false);
+      panel.style.display = "block";
+      if (typeof toggleLobbyModal === "function") toggleLobbyModal(false);
+      return;
+    }
+    const entered = prompt("Geliştirici / Test Paneli Şifresi:");
+    if (entered === null) return;
+    if (entered.trim() === LAB_PASS) {
+      sessionStorage.setItem("mabed_lab_unlocked", "1");
+      applyLabMode("scene");
+      setLabMinimized(false);
+      panel.style.display = "block";
+      if (typeof toggleLobbyModal === "function") toggleLobbyModal(false);
+    } else {
+      alert("Hatalı şifre!");
+    }
+  };
+
+  const injectBottomLeftLabBtn = () => {
+    if (document.getElementById("mabed-bottom-left-lab-btn")) return;
+    const btn = document.createElement("button");
+    btn.id = "mabed-bottom-left-lab-btn";
+    btn.type = "button";
+    btn.title = "Sahne Kurucu & Tasarım Stüdyosu";
+    btn.textContent = "⚙️";
+    btn.style.cssText = "position:fixed;left:6px;bottom:6px;z-index:99998;background:rgba(15,23,42,0.75);color:#94a3b8;border:1px solid rgba(148,163,184,0.3);border-radius:8px;padding:3px 7px;font-size:13px;cursor:pointer;opacity:0.65;transition:opacity 0.2s;";
+    btn.onmouseenter = () => { btn.style.opacity = "1"; };
+    btn.onmouseleave = () => { btn.style.opacity = "0.65"; };
+    btn.onclick = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      window.openMabedLabWithPassword();
+      if (sessionStorage.getItem("mabed_lab_unlocked") === "1") {
+        const studioBtn = document.getElementById("mabed-ve-toggle");
+        if (studioBtn) studioBtn.click();
+      }
+    };
+    document.body.appendChild(btn);
+  };
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", injectBottomLeftLabBtn);
+  else injectBottomLeftLabBtn();
+;
 
   const q = new URLSearchParams(location.search).get("lab");
   const m = (location.hash || "").match(/lab=(scene|test|1)/i);
   const raw = (q || (m ? m[1] : "") || "").toLowerCase();
   const mode = raw === "test" ? "test" : ((raw === "scene" || raw === "1") ? "scene" : null);
-  const panel = document.getElementById("mabedLabPanel");
-  if (!mode || !panel || !window.__mabedLab) return;
+  if (!panel || !window.__mabedLab) return;
 
-  const isScene = mode === "scene";
-  document.getElementById("mabedLabTitle").textContent = isScene ? "Sahne Kurucu" : "Kural Test";
-  document.getElementById("mabedLabSceneGrid").style.display = isScene ? "grid" : "none";
-  document.getElementById("mabedLabTestGrid").style.display = isScene ? "none" : "grid";
-  panel.style.display = "block";
   document.getElementById("mabedLabClose").onclick = () => { panel.style.display = "none"; };
+
+  if (mode) {
+    applyLabMode(mode);
+    panel.style.display = "block";
+  }
 
   const SEAT_LABELS = ["Host", "Bot1", "Bot2", "Bot3"];
   const rand3 = () => Math.floor(Math.random() * 900 + 100);
@@ -8907,19 +9003,19 @@ function sortBySeries() {
     const seats = (lab && typeof lab.getPlayers === "function") ? lab.getPlayers() : null;
     if (!Array.isArray(seats)) return seats;
     const inputEl = document.getElementById("player-name-input");
-const inputName = (inputEl && inputEl.value ? inputEl.value : "").trim();
-const savedName = (localStorage.getItem("okey101_name") || "").trim();
-const hostName = inputName || savedName || "";
+    const inputName = (inputEl && inputEl.value ? inputEl.value : "").trim();
+    const savedName = (localStorage.getItem("okey101_name") || "").trim();
+    const hostName = inputName || savedName || "";
 
-if (seats[0] && !seats[0].isBot && hostName && seats[0].name === "Host") {
-  seats[0].name = hostName;
-}
-for (let idx = 1; idx < SEAT_LABELS.length; idx++) {
-  if (seats[idx] && seats[idx].isBot) {
-    seats[idx].name = SEAT_LABELS[idx];
-  }
-}
-return seats;
+    if (seats[0] && !seats[0].isBot && hostName && seats[0].name === "Host") {
+      seats[0].name = hostName;
+    }
+    for (let idx = 1; idx < SEAT_LABELS.length; idx++) {
+      if (seats[idx] && seats[idx].isBot) {
+        seats[idx].name = SEAT_LABELS[idx];
+      }
+    }
+    return seats;
   };
 
   const redrawBoard = () => {
@@ -8992,8 +9088,7 @@ return seats;
 
     return candidates;
   };
-
-    const getNextPlayableTile = (lab) => {
+  const getNextPlayableTile = (lab) => {
     const melds = collectTableMeldsForLab(lab);
     const candidates = buildPlayableCandidates(melds);
     if (!candidates.length) return null;
@@ -9065,7 +9160,6 @@ return seats;
     return `Sol yuvaya (${leftPlayerName}) islek tas (${next.color} ${next.number}, ${next.reason}) kondu [${playablePoolState.used.size}/${total}]. Tikla veya Soldan Al de.`;
   };
 
-
   const readEngineSnapshot = (lab) => {
     const players = (lab && typeof lab.getPlayers === "function") ? lab.getPlayers() : (window.players || []);
     const melds = (lab && typeof lab.getTableMelds === "function") ? lab.getTableMelds() : (window.tableMelds || []);
@@ -9094,7 +9188,7 @@ return seats;
     const okeySpec = getOkeySpec();
     const okeyTile = () => makeTile(okeySpec.color, okeySpec.number, { isOkey: true });
     const existingSeats = (lab && typeof lab.getPlayers === "function") ? lab.getPlayers() : (window.players || []);
-const seatLabel = (Array.isArray(existingSeats) && existingSeats[seatIndex]?.name) || SEAT_LABELS[seatIndex] || `${seatIndex + 1}.koltuk`;
+    const seatLabel = (Array.isArray(existingSeats) && existingSeats[seatIndex]?.name) || SEAT_LABELS[seatIndex] || `${seatIndex + 1}.koltuk`;
 
     let meldsToAdd = [];
     let isPairs = false;
@@ -9221,7 +9315,7 @@ const seatLabel = (Array.isArray(existingSeats) && existingSeats[seatIndex]?.nam
     return null;
   };
 
-panel.addEventListener("click", (e) => {
+  panel.addEventListener("click", (e) => {
     const act = e.target && e.target.getAttribute("data-lab");
     if (!act) return;
     const lab = window.__mabedLab;
@@ -9241,6 +9335,17 @@ panel.addEventListener("click", (e) => {
 })();
 </script>
 <!-- MABED_V15_LAB_LINK_END -->
+
+
+
+
+
+
+
+
+
+
+
 <script>
 (() => {
   const isOkeyTile = (t) => {
@@ -9638,5 +9743,6 @@ document.addEventListener('pointerdown', (e) => {
     }
 });
 </script>
+<script src="mabed-studio.js"></script>
 </body>
 </html>
