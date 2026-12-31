@@ -101,7 +101,7 @@ body {
     width: 10.4vw !important; height: 11.5vh !important; min-width: 0 !important; max-width: none !important;
 }
 #right-discard-zone {
-    position: fixed !important; left: 76.5% !important; top: 66.6% !important;
+    position: fixed !important; left: 79.2% !important; top: 66.6% !important;
     right: auto !important; bottom: auto !important; margin: 0 !important;
     width: 4.5vw !important; height: 13vh !important; min-width: 0 !important; max-width: none !important;
 }
