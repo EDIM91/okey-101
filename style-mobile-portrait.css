@@ -2,6 +2,10 @@
    MABED 101 - TELEFON DİKEY MOD TASARIMI (style-mobile-portrait.css)
    ========================================================================== */
 
+body {
+    background: url('masa-dikey.png') center center / 100% 100% no-repeat fixed !important;
+}
+
 .top-bar {
     padding: 4px 6px;
     gap: 4px;
@@ -26,67 +30,333 @@
 .btn-group { flex-wrap: nowrap; gap: 2.5px !important; flex-shrink: 0; }
 .btn-group > .btn, .top-menu-wrap > .btn { padding: 3.5px 5px !important; font-size: 9.5px !important; white-space: nowrap; }
 
-.corner-mini-box { min-width: calc(68px * var(--discard-zoom)); max-width: calc(128px * var(--discard-zoom)); height: calc(38px * var(--discard-zoom)); padding: 2px 5px; }
-.corner-mini-box .discard-slot { width: calc(24px * var(--discard-zoom)); height: calc(31px * var(--discard-zoom)); }
-.corner-mini-box .discard-slot .tile { max-width: calc(22px * var(--discard-zoom)); font-size: calc(10px * var(--discard-zoom)); }
-.table-wrapper { padding: 50px 6px 3px 6px; }
+.corner-mini-box {
+    min-width: calc(68px * var(--discard-zoom));
+    max-width: calc(128px * var(--discard-zoom));
+    height: auto !important;
+    min-height: calc(36px * var(--discard-zoom));
+    padding: 2px 5px;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+}
+.corner-mini-box .discard-slot,
+#corner-tl-slot,
+#corner-tr-slot {
+    width: 28px !important;
+    height: 36px !important;
+    min-width: 28px !important;
+    max-width: 28px !important;
+    min-height: 36px !important;
+    max-height: 36px !important;
+}
+.corner-mini-box .discard-slot .tile,
+#corner-tl-slot .tile,
+#corner-tr-slot .tile {
+    width: 28px !important;
+    height: 36px !important;
+    min-width: 28px !important;
+    max-width: 28px !important;
+    min-height: 36px !important;
+    max-height: 36px !important;
+    font-size: 11px !important;
+}
+}
+.table-wrapper { padding: 50px 4px 3px 4px; }
 
-.melds-columns-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: repeat(2, minmax(0, 1fr));
-    height: 100%;
-    align-items: stretch;
+/* Üst Köşe Oyuncu Kutuları (Bot 2 ve Bot 1 Simetrik Konum) */
+#corner-tl {
+    position: fixed !important;
+    left: 14.46% !important;
+    top: 6.89% !important;
+    right: auto !important;
+    bottom: auto !important;
+    width: 11.52vw !important;
+    height: 5.11vh !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    margin: 0 !important;
+    z-index: 45 !important;
 }
-.meld-player-col {
-    overflow: hidden;
+#corner-tr {
+    position: fixed !important;
+    left: 73.04% !important;
+    top: 6.89% !important;
+    right: auto !important;
+    bottom: auto !important;
+    width: 11.52vw !important;
+    height: 5.11vh !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    margin: 0 !important;
+    z-index: 45 !important;
 }
-.meld-player-col .meld-pair-grid {
-    display: grid;
-    grid-template-columns: repeat(2, max-content);
-    grid-auto-flow: column;
-    grid-template-rows: repeat(6, auto);
-    gap: 2px 4px;
-    align-items: start;
-    justify-content: start;
-}
-.meld-player-col .meld-group {
-    width: max-content;
-    max-width: 100%;
-    padding: 1px 2px;
-    gap: 1px;
-}
-.meld-player-col .meld-group.pair-meld {
-    background: transparent;
-    border: none;
-    padding: 0;
-    gap: 1px;
-    width: max-content;
-}
-.meld-player-col .meld-tile {
-    width: 13px;
-    height: 18px;
-    font-size: 7.5px;
-}
-.meld-player-col .meld-tile.fake-okey {
-    font-size: 4.5px;
-}
-.bottom-play-zone { padding: 0 4px 3px 4px; }
-.rack-column-wrapper .center-table-hub {
-    display: grid !important;
-    grid-template-columns: 64px 1fr 56px !important;
+#top-openings-list {
+    position: fixed !important;
+    left: 0.00% !important;
+    top: 3.22% !important;
+    right: auto !important;
+    bottom: auto !important;
+    width: 100.00vw !important;
+    height: 2.60vh !important;
+    background: rgba(15, 23, 42, 0.88) !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12) !important;
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
     align-items: center !important;
-    padding: 3px 5px !important;
+    justify-content: space-evenly !important;
     gap: 4px !important;
-    min-width: 0;
+    padding: 0 4px !important;
+    margin: 0 !important;
+    box-sizing: border-box !important;
+    overflow: hidden !important;
+    white-space: nowrap !important;
+    font-size: 9px !important;
+    z-index: 50 !important;
+}
+#top-openings-list > * {
+    display: inline-flex !important;
+    align-items: center !important;
+    white-space: nowrap !important;
+    background: rgba(2, 6, 23, 0.75) !important;
+    border: 1px solid rgba(255, 255, 255, 0.14) !important;
+    border-radius: 4px !important;
+    margin: 0 !important;
+    padding: 2px 6px !important;
+    font-size: 9px !important;
+    font-weight: 400 !important;
+    letter-spacing: 0.3px !important;
+    line-height: 1.1 !important;
+}
+
+/* Bot 3 (Sol Atılan Taş Kutusu - Host ile Simetrik) */
+#left-discard-zone {
+    position: fixed !important;
+    left: 2.94% !important;
+    top: 60.89% !important;
+    right: auto !important;
+    bottom: auto !important;
+    width: 12.75vw !important;
+    height: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    margin: 0 !important;
+    overflow: visible !important;
+    z-index: 55 !important;
+}
+
+/* Host (Sağ Atılan Taş Kutusu) Konumu */
+#right-discard-zone {
+    position: fixed !important;
+    left: 83.33% !important;
+    top: 60.89% !important;
+    right: auto !important;
+    bottom: auto !important;
+    width: 12.50vw !important;
+    height: 6.78vh !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    margin: 0 !important;
+    z-index: 55 !important;
+}
+
+/* Açılan Perler Alanı (Bölge 1: Seri, Bölge 2: Grup, Bölge 3: Çift) */
+#melds-board {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100vw !important;
+    height: 100vh !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    pointer-events: none !important;
+    z-index: 42 !important;
+}
+#melds-board .melds-placeholder,
+#melds-board .meld-player-col-title {
+    display: none !important;
+}
+#melds-board .melds-columns-grid,
+#melds-board .meld-player-col,
+#melds-board .meld-pair-grid {
+    display: contents !important;
+}
+
+/* Bölge 1 -> Seri Perler (Alt Alta 5 Sıra, Yan Yana 2 Sütun) */
+#mabed-zone-runs {
+    position: fixed !important;
+    left: 13.24% !important;
+    top: 14.11% !important;
+    width: 75.25vw !important;
+    height: 18.67vh !important;
+    display: grid !important;
+    grid-auto-flow: column !important;
+    grid-template-rows: repeat(5, 28px) !important;
+    grid-template-columns: repeat(2, max-content) !important;
+    grid-auto-columns: max-content !important;
+    align-content: start !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 3px 10px !important;
+    padding: 2px !important;
+    box-sizing: border-box !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    pointer-events: auto !important;
+    transform: perspective(650px) rotateX(10deg) !important;
+    transform-origin: center bottom !important;
+    z-index: 43 !important;
+}
+
+/* Bölge 2 -> Grup Perler (Genişletilmiş: 2 Sütun Rahat Sığar) */
+#mabed-zone-sets {
+    position: fixed !important;
+    left: 13.50% !important;
+    top: 32.78% !important;
+    width: 44.50vw !important;
+    height: 27.00vh !important;
+    display: grid !important;
+    grid-auto-flow: column !important;
+    grid-template-rows: repeat(7, 28px) !important;
+    grid-template-columns: repeat(2, max-content) !important;
+    grid-auto-columns: max-content !important;
+    align-content: start !important;
+    align-items: center !important;
+    justify-content: start !important;
+    gap: 3px 5px !important;
+    padding: 2px !important;
+    box-sizing: border-box !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    pointer-events: auto !important;
+    transform: perspective(650px) rotateX(10deg) !important;
+    transform-origin: center bottom !important;
+    z-index: 43 !important;
+}
+
+/* Bölge 3 -> Çift Perler (Sağa Kaydırılmış ve Daraltılmış) */
+#mabed-zone-pairs {
+    position: fixed !important;
+    left: 58.50% !important;
+    top: 32.78% !important;
+    width: 28.00vw !important;
+    height: 27.00vh !important;
+    display: grid !important;
+    grid-auto-flow: column !important;
+    grid-template-rows: repeat(7, 28px) !important;
+    grid-template-columns: repeat(2, max-content) !important;
+    grid-auto-columns: max-content !important;
+    align-content: start !important;
+    align-items: center !important;
+    justify-content: start !important;
+    gap: 3px 4px !important;
+    padding: 2px !important;
+    box-sizing: border-box !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    pointer-events: auto !important;
+    transform: perspective(650px) rotateX(10deg) !important;
+    transform-origin: center bottom !important;
+    z-index: 43 !important;
+}
+
+/* Ortak Per ve 3D Taş Görünümü */
+#melds-board .meld-group,
+#melds-board .meld-group.pair-meld {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    display: flex !important;
+    flex-direction: row !important;
+    gap: 1.5px !important;
+    height: 28px !important;
+    width: max-content !important;
+    transition: transform 0.16s ease, box-shadow 0.16s ease !important;
+    transform-origin: center center !important;
+}
+#melds-board .meld-group.drag-over,
+#melds-board .meld-group.layoff-hover,
+#melds-board .meld-group.can-layoff:hover {
+    transform: scale(1.2) translateY(-2px) !important;
+    z-index: 80 !important;
+    box-shadow: 0 0 0 2px #00e676, 0 6px 14px rgba(0, 230, 118, 0.75) !important;
+    border-radius: 4px !important;
+}
+#melds-board .meld-tile,
+#mabed-zone-runs .meld-tile,
+#mabed-zone-sets .meld-tile,
+#mabed-zone-pairs .meld-tile {
+    width: 18px !important;
+    height: 25px !important;
+    min-width: 18px !important;
+    max-width: 18px !important;
+    min-height: 25px !important;
+    max-height: 25px !important;
+    font-size: 11.5px !important;
+    font-weight: 800 !important;
+    border-radius: 3px !important;
+    background: linear-gradient(180deg, #ffffff 0%, #f1ede4 100%) !important;
+    box-shadow: 0 2px 0 #b8afa4, 0 3px 5px rgba(0, 0, 0, 0.45) !important;
+    flex-shrink: 0 !important;
+}
+#melds-board .meld-tile .tile-dot {
+    width: 3.5px !important;
+    height: 3.5px !important;
+    margin-top: 1.5px !important;
+}
+#melds-board .meld-tile.fake-okey {
+    font-size: 6px !important;
+}
+
+/* Orta Masa Hub (Gösterge, Yerden Çek ve Yan Atılan Taşlar) */
+.bottom-play-zone {
+    width: 100% !important;
+    max-width: 100% !important;
+    padding: 0 2px 4px 2px !important;
+}
+.rack-column-wrapper {
+    width: 100% !important;
+    max-width: 100% !important;
+    padding: 0 !important;
+}
+.rack-column-wrapper .center-table-hub {
+    position: fixed !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 27% !important;
+    display: flex !important;
+    justify-content: space-between !important;
+    align-items: center !important;
+    padding: 0 8% !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    pointer-events: none !important;
+}
+.rack-column-wrapper .center-table-hub > * {
+    pointer-events: auto !important;
 }
 .hub-center-group {
-    position: relative !important;
+    position: fixed !important;
+    left: 32.35% !important;
+    top: 66.44% !important;
+    right: auto !important;
+    bottom: auto !important;
+    width: 38.73vw !important;
+    height: 7.67vh !important;
     display: flex !important;
-    justify-content: center !important;
+    flex-direction: row !important;
+    justify-content: space-evenly !important;
     align-items: center !important;
-    width: 100% !important;
-    gap: 6px !important;
-    min-width: 0;
+    gap: 12px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    min-width: 0 !important;
+    z-index: 56 !important;
 }
 .hub-side-slot-box {
     display: flex !important;
@@ -96,10 +366,16 @@
     padding: 2px !important;
     gap: 2px !important;
     min-width: 0;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
 }
 .rack-column-wrapper .center-table-hub .discard-slot,
-.rack-column-wrapper .center-table-hub .deck-pile { width: calc(27px * var(--discard-zoom)); height: calc(35px * var(--discard-zoom)); font-size: calc(10.5px * var(--discard-zoom)); }
-.meld-player-col:empty { display: none; }
+.rack-column-wrapper .center-table-hub .deck-pile {
+    width: calc(28px * var(--discard-zoom));
+    height: calc(36px * var(--discard-zoom));
+    font-size: calc(11px * var(--discard-zoom));
+}
 .rack-column-wrapper .indicator-area,
 .rack-column-wrapper .deck-area {
     display: flex !important;
@@ -109,7 +385,7 @@
 }
 .rack-column-wrapper .hub-center-group .area-label {
     display: block !important;
-    font-size: 8px !important;
+    font-size: 8.5px !important;
     font-weight: 700 !important;
     color: #e2e8f0 !important;
     line-height: 1.05 !important;
@@ -117,42 +393,86 @@
 }
 .rack-column-wrapper #left-discard-label {
     display: block !important;
-    font-size: 8px !important;
+    font-size: 8.5px !important;
     line-height: 1.1 !important;
     text-align: center !important;
-    max-width: 62px !important;
+    max-width: 68px !important;
     white-space: nowrap !important;
     overflow: hidden !important;
     text-overflow: ellipsis !important;
 }
 .rack-column-wrapper #right-discard-label {
     display: block !important;
-    font-size: 8px !important;
+    font-size: 8.5px !important;
     line-height: 1.1 !important;
     color: #cbd5e1 !important;
 }
+
+/* Yeşil Sıra Bildirim Hapı ("Sende / Taş At") */
 .rack-column-wrapper .center-turn-pill {
-    position: absolute !important;
-    left: 2px !important;
+    position: fixed !important;
+    left: 50% !important;
+    transform: translateX(-50%) !important;
+    bottom: 34.5% !important;
     display: flex !important;
-    flex-direction: column !important;
+    flex-direction: row !important;
     align-items: center !important;
     justify-content: center !important;
+    gap: 4px !important;
     line-height: 1.1 !important;
-    padding: 3px 6px !important;
+    padding: 3px 10px !important;
     border-radius: 8px !important;
     white-space: nowrap !important;
+    z-index: 60 !important;
 }
 .rack-column-wrapper .center-turn-pill .pill-main {
-    font-size: 8.5px !important;
+    font-size: 9px !important;
     font-weight: 800 !important;
 }
 .rack-column-wrapper .center-turn-pill .pill-sub {
-    font-size: 8px !important;
+    font-size: 8.5px !important;
     font-weight: 700 !important;
     opacity: 0.92;
 }
-.rack-container { padding: 3px 2px; }
-.rack-row { gap: 1.5px; padding: 2px; }
-.slot { height: clamp(36px, 6dvh, 48px); }
-.rack-bottom-actions .btn { padding: 4.5px 12px; font-size: 11px; }
+
+/* Genişletilmiş Istaka ve Rahat Taş Yerleşimi */
+.rack-score-msg-row {
+    position: relative !important;
+    z-index: 65 !important;
+    padding: 0 6px 6px 6px !important;
+    margin-bottom: 2px !important;
+}
+.rack-container {
+    width: 100% !important;
+    max-width: 100% !important;
+    padding: 2px 3px !important;
+    margin: 0 !important;
+    box-sizing: border-box !important;
+}
+.rack-row {
+    grid-template-columns: repeat(15, minmax(0, 1fr)) !important;
+    gap: 1px !important;
+    padding: 1.5px 2px !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+}
+.slot {
+    width: 100% !important;
+    height: 38px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+}
+.slot .tile {
+    width: 26px !important;
+    height: 36px !important;
+    font-size: 13.5px !important;
+}
+.rack-bottom-actions {
+    margin-top: 4px !important;
+    padding: 0 4px !important;
+}
+.rack-bottom-actions .btn {
+    padding: 5px 14px !important;
+    font-size: 11.5px !important;
+}
