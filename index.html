@@ -4,6 +4,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Mabed 101</title>
+    <link rel="manifest" href="manifest.json">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#0f172a">
 
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20x%3D%226%22%20y%3D%224%22%20width%3D%2252%22%20height%3D%2256%22%20rx%3D%228%22%20fill%3D%22%23fffdf7%22%20stroke%3D%22%23c8b99a%22%20stroke-width%3D%223%22/%3E%3Crect%20x%3D%226%22%20y%3D%2254%22%20width%3D%2252%22%20height%3D%226%22%20rx%3D%223%22%20fill%3D%22%23d7ccc8%22/%3E%3Ctext%20x%3D%2232%22%20y%3D%2234%22%20text-anchor%3D%22middle%22%20font-family%3D%22Segoe%20UI%2C%2
 0Arial%2C%20sans-serif%22%20font-size%3D%2222%22%20font-weight%3D%22900%22%20fill%3D%22%23d32f2f%22%3E101%3C/text%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2246%22%20r%3D%225%22%20fill%3D%22%23fbc02d%22%20stroke%3D%22%23f57c00%22%20stroke-width%3D%221.5%22/%3E%3C/svg%3E">
@@ -2131,7 +2135,7 @@
             }
         }
 
-                                       /* STÜDYO İLE AYARLANAN KALICI PC (MASAÜSTÜ) KONUMLARI (49x61px 3D MASA TAŞI) */
+          /* STÜDYO İLE AYARLANAN KALICI PC (MASAÜSTÜ) KONUMLARI (49x61px 3D MASA TAŞI) */
         @media screen and (min-width: 960px) and (min-height: 600px) {
             /* Istaka üzerindeki yatay çizgiyi (boş center-table-hub çerçevesi) kaldır */
             #center-table-hub {
@@ -2358,8 +2362,12 @@
             35% { transform: scale(1.42); }
             65% { transform: scale(1.1); }
         }
-    </style>
+        </style>
+    <link rel="stylesheet" href="style-pc.css" media="screen and (min-width: 960px) and (min-height: 600px)">
+    <link rel="stylesheet" href="style-mobile-landscape.css" media="screen and (orientation: landscape) and (max-width: 959px)">
+    <link rel="stylesheet" href="style-mobile-portrait.css" media="screen and (orientation: portrait) and (max-width: 959px)">
 </head>
+
 <body>
     
     </div>
@@ -10963,128 +10971,7 @@ function sortBySeries() {
   }
 })();
 </script>
-<script>
-(function() {
-    let active = false;
-    let layer = null;
-    let box = null;
-    let badge = null;
-    let startPt = null;
-
-    function toggleBoxDrawer() {
-        active = !active;
-        if (active) {
-            if (!layer) {
-                layer = document.createElement('div');
-                layer.style.cssText = 'position:fixed;inset:0;z-index:200000;cursor:crosshair;background:rgba(0,0,0,0.08);';
-
-                box = document.createElement('div');
-                box.style.cssText = 'display:none;position:fixed;border:2px solid #000;background:rgba(255,235,59,0.22);box-shadow:0 0 0 1.5px #ffeb3b;pointer-events:none;';
-
-                badge = document.createElement('div');
-                badge.style.cssText = 'position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:200002;background:#0f172a;color:#fff;border:2px solid #38bdf8;border-radius:8px;padding:7px 14px;font:bold 12px monospace;box-shadow:0 6px 20px rgba(0,0,0,0.85);user-select:all;';
-                badge.textContent = 'Fareyle basılı tutup kutu çizin (Kapatmak için Ctrl+G)';
-
-                layer.appendChild(box);
-                document.body.append(layer, badge);
-
-                layer.addEventListener('pointerdown', (e) => {
-                    e.preventDefault();
-                    startPt = { x: e.clientX, y: e.clientY };
-                    box.style.display = 'block';
-                    box.style.left = startPt.x + 'px';
-                    box.style.top = startPt.y + 'px';
-                    box.style.width = '0px';
-                    box.style.height = '0px';
-                });
-
-                layer.addEventListener('pointermove', (e) => {
-                    if (!startPt) return;
-                    const x = Math.min(startPt.x, e.clientX);
-                    const y = Math.min(startPt.y, e.clientY);
-                    const w = Math.abs(e.clientX - startPt.x);
-                    const h = Math.abs(e.clientY - startPt.y);
-                    box.style.left = x + 'px';
-                    box.style.top = y + 'px';
-                    box.style.width = w + 'px';
-                    box.style.height = h + 'px';
-
-                    const lPct = ((x / window.innerWidth) * 100).toFixed(2);
-                    const tPct = ((y / window.innerHeight) * 100).toFixed(2);
-                    const wPct = ((w / window.innerWidth) * 100).toFixed(2);
-                    const hPct = ((h / window.innerHeight) * 100).toFixed(2);
-                    badge.textContent = `left: ${lPct}%; top: ${tPct}%; width: ${wPct}vw (${Math.round(w)}px); height: ${hPct}vh (${Math.round(h)}px);`;
-                });
-
-                layer.addEventListener('pointerup', (e) => {
-                    if (!startPt) return;
-                    const x = Math.min(startPt.x, e.clientX);
-                    const y = Math.min(startPt.y, e.clientY);
-                    const w = Math.abs(e.clientX - startPt.x);
-                    const h = Math.abs(e.clientY - startPt.y);
-                    startPt = null;
-                    if (w < 5 || h < 5) return;
-
-                    const lPct = ((x / window.innerWidth) * 100).toFixed(2);
-                    const tPct = ((y / window.innerHeight) * 100).toFixed(2);
-                    const wPct = ((w / window.innerWidth) * 100).toFixed(2);
-                    const hPct = ((h / window.innerHeight) * 100).toFixed(2);
-                    const cssLine = `left: ${lPct}%; top: ${tPct}%; width: ${Math.round(w)}px; height: ${Math.round(h)}px; /* (${wPct}vw x ${hPct}vh) */`;
-
-                    badge.textContent = `✓ KOPYALANDI -> ${cssLine}`;
-                    if (navigator.clipboard) navigator.clipboard.writeText(cssLine).catch(() => {});
-                });
-            }
-            layer.style.display = 'block';
-            badge.style.display = 'block';
-        } else if (layer) {
-            layer.style.display = 'none';
-            badge.style.display = 'none';
-        }
-    }
-
-    window.addEventListener('keydown', (e) => {
-        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'g') {
-            e.preventDefault();
-            toggleBoxDrawer();
-        }
-    });
-})();
-</script>
-<script>
-(function() {
-    function syncPcRackTopButtons() {
-        const openBtn = document.getElementById('pc-open-hand-btn');
-        const indBtn = document.getElementById('pc-indicator-btn');
-        if (!openBtn && !indBtn) return;
-
-                // 1. Orijinal #open-hand-btn aktif olduğunda (#open-hand-btn.disabled === false) göster ve metnini kopyala
-        const origOpenBtn = document.getElementById('open-hand-btn');
-        if (openBtn && origOpenBtn) {
-            const canOpenNow = !origOpenBtn.disabled && (typeof isMyTurn === 'function' ? isMyTurn() : true);
-            openBtn.classList.toggle('is-ready', canOpenNow);
-            if (canOpenNow) {
-                openBtn.textContent = '📥 ' + origOpenBtn.innerText;
-            }
-        }
-
-
-                // 2. Orijinal #indicator-open-btn aktif olduğunda göster ve kalp atışı efektini başlat
-        let canClaimInd = false;
-        try {
-            const origInd = document.getElementById('indicator-open-btn');
-            if (origInd && origInd.style.display !== 'none' && getComputedStyle(origInd).display !== 'none') {
-                canClaimInd = true;
-            }
-        } catch (_) {}
-
-        if (indBtn) indBtn.classList.toggle('is-ready', canClaimInd);
-
-
-    setInterval(syncPcRackTopButtons, 350);
-})();
-</script>
-<script src="mabed-studio.js"></script>
+<script src="portrait-layout.js"></script>
+<script src="CTRL_G.js"></script>
 </body>
 </html>
-
