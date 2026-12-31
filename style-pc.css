@@ -1,0 +1,284 @@
+/* ==========================================================================
+   MABED 101 - PC / MASAÜSTÜ MOD TASARIMI (style-pc.css)
+   ========================================================================== */
+
+body {
+    background: url('masa.png') center center / 100% 100% no-repeat fixed !important;
+}
+
+.table-wrapper {
+    max-width: 1380px !important;
+    margin: 0 auto !important;
+    padding: 58px 12px 4px 12px !important;
+}
+
+.bottom-play-zone {
+    max-width: 1380px !important;
+    justify-content: center !important;
+}
+
+.rack-column-wrapper {
+    max-width: 1040px !important;
+    margin: 0 auto !important;
+}
+
+/* Istaka & Alt Butonlar */
+#rack-container {
+    transform: scale(1.28) !important;
+    transform-origin: center bottom !important;
+    bottom: 6px !important;
+}
+
+.rack-bottom-actions {
+    bottom: 4px !important;
+}
+
+#rack-mini-score {
+    position: fixed !important;
+    left: 18% !important;
+    top: 58% !important;
+    font-size: 14px !important;
+}
+
+/* Istaka Üzerindeki Yatay Çizgiyi Kaldır & Gereksiz Yeşil Hapı Gizle */
+#center-table-hub {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    pointer-events: none !important;
+}
+#center-table-hub > * {
+    pointer-events: auto !important;
+}
+#center-turn-pill {
+    display: none !important;
+}
+
+/* Sol ve Sağ Alt Taş Atma Yuvaları (ASUS & Bot 3) */
+#right-discard-zone {
+    position: fixed !important; right: auto !important; bottom: auto !important;
+    left: 78% !important; top: 62.46% !important;
+    width: auto !important; height: auto !important;
+    min-width: 0 !important; max-width: none !important; margin: 0 !important;
+}
+#left-discard-zone {
+    position: fixed !important; right: auto !important; bottom: auto !important;
+    left: 16.93% !important; top: 62.46% !important;
+    width: auto !important; height: auto !important;
+    min-width: 0 !important; max-width: none !important; margin: 0 !important;
+}
+
+/* Sol Üst ve Sağ Üst Köşe Kutuları */
+#corner-tl {
+    position: fixed !important; right: auto !important; bottom: auto !important;
+    left: 21% !important; top: 5.5% !important;
+    width: auto !important; height: auto !important;
+    min-width: 0 !important; max-width: none !important; margin: 0 !important;
+}
+#corner-tr {
+    position: fixed !important; right: auto !important; bottom: auto !important;
+    left: 67.3% !important; top: 6.1% !important;
+    width: auto !important; height: auto !important;
+    min-width: 0 !important; max-width: none !important; margin: 0 !important;
+}
+
+/* 4 Oyuncunun Boş/Yanıp Sönen Yuvaları ve Gösterge Yuvası -> Tam 49x61px */
+#left-discard-zone .discard-slot,
+#right-discard-zone .discard-slot,
+#corner-tl-slot,
+#corner-tr-slot,
+#indicator-slot {
+    width: 49px !important; height: 61px !important;
+    min-width: 49px !important; max-width: 49px !important;
+    min-height: 61px !important; max-height: 61px !important;
+    padding: 0 !important;
+    display: flex !important; align-items: center !important; justify-content: center !important;
+}
+
+/* Masaya Konmuş Gerçekçi 3D Eğimli Taş Görünümü (49x61px) */
+body #left-discard-zone .tile,
+body #right-discard-zone .tile,
+body #corner-tl-slot .tile,
+body #corner-tr-slot .tile,
+body #indicator-slot .tile,
+body .deck-pile {
+    width: 49px !important; height: 61px !important;
+    min-width: 49px !important; max-width: 49px !important;
+    min-height: 61px !important; max-height: 61px !important;
+    font-size: 27px !important;
+    font-weight: 800 !important;
+    border-radius: 6px !important;
+    background: linear-gradient(180deg, #ffffff 0%, #f1ede4 100%) !important;
+    box-shadow: 0 4px 0 #b8afa4, 0 7px 14px rgba(0, 0, 0, 0.6) !important;
+    border: 1px solid rgba(255, 255, 255, 0.85) !important;
+    transform: perspective(600px) rotateX(14deg) !important;
+    transform-origin: center bottom !important;
+}
+body #left-discard-zone .tile .tile-dot,
+body #right-discard-zone .tile .tile-dot,
+body #corner-tl-slot .tile .tile-dot,
+body #corner-tr-slot .tile .tile-dot,
+body #indicator-slot .tile .tile-dot {
+    width: 6px !important; height: 6px !important;
+    margin-top: 3px !important;
+}
+
+/* Gösterge ve Yerden Taş Çek -> Istakanın Hemen Üst Köşelerine Yakın */
+#center-table-hub > div.hub-center-group:nth-of-type(2) > div.indicator-area:nth-of-type(2),
+.rack-column-wrapper .indicator-area {
+    position: fixed !important; right: auto !important; bottom: auto !important;
+    left: 33.5% !important; top: 66.2% !important;
+    width: auto !important; height: auto !important;
+    min-width: 0 !important; max-width: none !important; margin: 0 !important;
+}
+#center-table-hub > div.hub-center-group:nth-of-type(2) > div.deck-area:nth-of-type(3),
+.rack-column-wrapper .deck-area {
+    position: fixed !important; right: auto !important; bottom: auto !important;
+    left: 63.2% !important; top: 66.2% !important;
+    width: auto !important; height: auto !important;
+    min-width: 0 !important; max-width: none !important; margin: 0 !important;
+}
+
+/* Orijinal Dinamik El Aç / Per İndir / Gösterge Çubuğu (Istaka Üst Ortası & Kalp Atışı) */
+#dynamic-open-bar {
+    position: fixed !important;
+    left: 50% !important;
+    top: 71.2% !important;
+    transform: translateX(-50%) !important;
+    display: none !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 12px !important;
+    z-index: 68 !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    pointer-events: none !important;
+}
+#dynamic-open-bar.visible {
+    display: flex !important;
+}
+#dynamic-open-bar .btn {
+    pointer-events: auto !important;
+    padding: 6px 16px !important;
+    font-size: 13px !important;
+    font-weight: 800 !important;
+    border-radius: 8px !important;
+    animation: pcBtnHeartbeat 1.15s ease-in-out infinite !important;
+}
+
+@keyframes pcBtnHeartbeat {
+    0%, 100% {
+        transform: scale(1);
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+    }
+    40% {
+        transform: scale(1.1);
+        box-shadow: 0 0 16px 3px rgba(255, 235, 59, 0.85);
+    }
+    70% {
+        transform: scale(1.03);
+    }
+}
+
+/* Masada Alt Alta Tam 7 Satır Per Dizilimi (Istaka Taşının %70'i -> 35x48px) */
+#melds-board {
+    position: fixed !important; right: auto !important; bottom: auto !important;
+    left: 18.5% !important; top: 13.5% !important;
+    width: 63vw !important; height: 49vh !important;
+    min-width: 0 !important; max-width: none !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    transform: perspective(800px) rotateX(12deg) !important;
+    transform-origin: center bottom !important;
+    margin: 0 !important;
+    overflow: visible !important;
+}
+#melds-board .melds-placeholder,
+#melds-board .meld-player-col-title {
+    display: none !important;
+}
+#melds-board .melds-columns-grid {
+    display: grid !important;
+    grid-template-columns: 0.9fr 1.35fr 0.85fr !important;
+    gap: 6px 14px !important;
+    width: 100% !important;
+    height: 100% !important;
+}
+#melds-board .meld-player-col {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    display: grid !important;
+    grid-auto-flow: column !important;
+    grid-template-rows: repeat(7, 48px) !important;
+    grid-auto-columns: max-content !important;
+    gap: 4px 12px !important;
+    align-items: center !important;
+    justify-content: start !important;
+    height: 100% !important;
+    overflow: visible !important;
+}
+#melds-board .meld-group {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    display: flex !important;
+    flex-direction: row !important;
+    gap: 2px !important;
+    height: 48px !important;
+    transition: transform 0.16s ease, box-shadow 0.16s ease !important;
+    transform-origin: center center !important;
+}
+/* Taş İşlerken Üzerine Gelinen Perin Büyümesi */
+#melds-board .meld-group.drag-over,
+#melds-board .meld-group.layoff-hover,
+#melds-board .meld-group.can-layoff:hover {
+    transform: scale(1.18) translateY(-3px) !important;
+    z-index: 80 !important;
+    box-shadow: 0 0 0 2px #00e676, 0 8px 18px rgba(0, 230, 118, 0.75) !important;
+    border-radius: 6px !important;
+}
+#melds-board .meld-tile {
+    width: 35px !important;
+    height: 48px !important;
+    font-size: 21px !important;
+    font-weight: 800 !important;
+    border-radius: 4px !important;
+    background: linear-gradient(180deg, #ffffff 0%, #f1ede4 100%) !important;
+    box-shadow: 0 2px 0 #b8afa4, 0 4px 7px rgba(0, 0, 0, 0.45) !important;
+}
+#melds-board .meld-tile .tile-dot {
+    width: 5.5px !important;
+    height: 5.5px !important;
+    margin-top: 2px !important;
+}
+#melds-board .meld-tile.fake-okey {
+    font-size: 11px !important;
+}
+
+/* Üst Açılır Menü */
+#top-dropdown-menu {
+    display: none;
+    position: absolute;
+    right: 0;
+    top: 115%;
+    background: #0f172a;
+    border: 1px solid #334155;
+    border-radius: 8px;
+    padding: 6px;
+    flex-direction: column;
+    gap: 5px;
+    z-index: 999;
+    min-width: 150px;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.6);
+}
+#top-dropdown-menu .btn {
+    width: 100%;
+    text-align: left;
+    padding: 6px 9px;
+    font-size: 11px;
+}
+

@@ -1,0 +1,158 @@
+/* ==========================================================================
+   MABED 101 - TELEFON DİKEY MOD TASARIMI (style-mobile-portrait.css)
+   ========================================================================== */
+
+.top-bar {
+    padding: 4px 6px;
+    gap: 4px;
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    align-items: center;
+    max-height: 40px;
+    overflow: visible;
+}
+.status-badges {
+    font-size: 10px;
+    gap: 3px;
+    flex: 1 1 auto;
+    min-width: 0;
+}
+.turn-badge-box {
+    white-space: nowrap;
+    font-size: 9.5px !important;
+    padding: 3px 5px !important;
+}
+.score-badge { padding: 2px 4px; font-size: 9px; white-space: nowrap; }
+.btn-group { flex-wrap: nowrap; gap: 2.5px !important; flex-shrink: 0; }
+.btn-group > .btn, .top-menu-wrap > .btn { padding: 3.5px 5px !important; font-size: 9.5px !important; white-space: nowrap; }
+
+.corner-mini-box { min-width: calc(68px * var(--discard-zoom)); max-width: calc(128px * var(--discard-zoom)); height: calc(38px * var(--discard-zoom)); padding: 2px 5px; }
+.corner-mini-box .discard-slot { width: calc(24px * var(--discard-zoom)); height: calc(31px * var(--discard-zoom)); }
+.corner-mini-box .discard-slot .tile { max-width: calc(22px * var(--discard-zoom)); font-size: calc(10px * var(--discard-zoom)); }
+.table-wrapper { padding: 50px 6px 3px 6px; }
+
+.melds-columns-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+    height: 100%;
+    align-items: stretch;
+}
+.meld-player-col {
+    overflow: hidden;
+}
+.meld-player-col .meld-pair-grid {
+    display: grid;
+    grid-template-columns: repeat(2, max-content);
+    grid-auto-flow: column;
+    grid-template-rows: repeat(6, auto);
+    gap: 2px 4px;
+    align-items: start;
+    justify-content: start;
+}
+.meld-player-col .meld-group {
+    width: max-content;
+    max-width: 100%;
+    padding: 1px 2px;
+    gap: 1px;
+}
+.meld-player-col .meld-group.pair-meld {
+    background: transparent;
+    border: none;
+    padding: 0;
+    gap: 1px;
+    width: max-content;
+}
+.meld-player-col .meld-tile {
+    width: 13px;
+    height: 18px;
+    font-size: 7.5px;
+}
+.meld-player-col .meld-tile.fake-okey {
+    font-size: 4.5px;
+}
+.bottom-play-zone { padding: 0 4px 3px 4px; }
+.rack-column-wrapper .center-table-hub {
+    display: grid !important;
+    grid-template-columns: 64px 1fr 56px !important;
+    align-items: center !important;
+    padding: 3px 5px !important;
+    gap: 4px !important;
+    min-width: 0;
+}
+.hub-center-group {
+    position: relative !important;
+    display: flex !important;
+    justify-content: center !important;
+    align-items: center !important;
+    width: 100% !important;
+    gap: 6px !important;
+    min-width: 0;
+}
+.hub-side-slot-box {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 2px !important;
+    gap: 2px !important;
+    min-width: 0;
+}
+.rack-column-wrapper .center-table-hub .discard-slot,
+.rack-column-wrapper .center-table-hub .deck-pile { width: calc(27px * var(--discard-zoom)); height: calc(35px * var(--discard-zoom)); font-size: calc(10.5px * var(--discard-zoom)); }
+.meld-player-col:empty { display: none; }
+.rack-column-wrapper .indicator-area,
+.rack-column-wrapper .deck-area {
+    display: flex !important;
+    flex-direction: column-reverse !important;
+    align-items: center !important;
+    gap: 2px !important;
+}
+.rack-column-wrapper .hub-center-group .area-label {
+    display: block !important;
+    font-size: 8px !important;
+    font-weight: 700 !important;
+    color: #e2e8f0 !important;
+    line-height: 1.05 !important;
+    white-space: nowrap !important;
+}
+.rack-column-wrapper #left-discard-label {
+    display: block !important;
+    font-size: 8px !important;
+    line-height: 1.1 !important;
+    text-align: center !important;
+    max-width: 62px !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+}
+.rack-column-wrapper #right-discard-label {
+    display: block !important;
+    font-size: 8px !important;
+    line-height: 1.1 !important;
+    color: #cbd5e1 !important;
+}
+.rack-column-wrapper .center-turn-pill {
+    position: absolute !important;
+    left: 2px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    line-height: 1.1 !important;
+    padding: 3px 6px !important;
+    border-radius: 8px !important;
+    white-space: nowrap !important;
+}
+.rack-column-wrapper .center-turn-pill .pill-main {
+    font-size: 8.5px !important;
+    font-weight: 800 !important;
+}
+.rack-column-wrapper .center-turn-pill .pill-sub {
+    font-size: 8px !important;
+    font-weight: 700 !important;
+    opacity: 0.92;
+}
+.rack-container { padding: 3px 2px; }
+.rack-row { gap: 1.5px; padding: 2px; }
+.slot { height: clamp(36px, 6dvh, 48px); }
+.rack-bottom-actions .btn { padding: 4.5px 12px; font-size: 11px; }

@@ -1,0 +1,215 @@
+/* ==========================================================================
+   MABED 101 - TELEFON YATAY MOD TASARIMI (style-mobile-landscape.css)
+   ========================================================================== */
+
+body {
+    background: url('masa.png') center center / 100% 100% no-repeat fixed !important;
+}
+
+/* 1. Temel Küçük Yatay Ekran Düzeni (max-height: 520px) */
+@media screen and (max-height: 520px) {
+    .top-bar { flex-wrap: nowrap; padding: 2px 8px; gap: 4px; overflow: visible; justify-content: space-between; }
+    .status-badges { flex-wrap: nowrap; flex-shrink: 0; font-size: 10px; gap: 4px; }
+    .btn-group { flex-wrap: nowrap; flex-shrink: 0; gap: 4px; }
+    .btn-group > .btn, .top-menu-wrap > .btn, .score-badge { padding: 2.5px 7px; font-size: 10px; white-space: nowrap; flex-shrink: 0; }
+    .corner-mini-box { height: calc(38px * var(--discard-zoom)); max-width: min(152px, 24vw); padding: 2px 6px; }
+    .corner-mini-box .discard-slot { width: calc(25px * var(--discard-zoom)); height: calc(32px * var(--discard-zoom)); }
+    .table-wrapper { padding: 48px 8px 3px 8px !important; }
+    .bottom-play-zone {
+        width: 100% !important;
+        max-width: 100% !important;
+        padding: 0 6px 3px 6px !important;
+    }
+    .rack-column-wrapper {
+        position: relative !important;
+        width: 98% !important;
+        max-width: 98% !important;
+        margin: 0 auto !important;
+        padding-top: 2px !important;
+    }
+    .rack-column-wrapper .center-table-hub {
+        display: flex !important;
+        justify-content: space-between !important;
+        align-items: flex-end !important;
+        background: transparent !important;
+        border: none !important;
+        box-shadow: none !important;
+        padding: 0 2px 2px 2px !important;
+        margin: 0 !important;
+        min-height: 46px !important;
+    }
+    .hub-center-group {
+        display: contents !important;
+    }
+    .rack-column-wrapper .indicator-area,
+    .rack-column-wrapper .deck-area {
+        display: flex !important;
+        flex-direction: column-reverse !important;
+        align-items: center !important;
+        gap: 2px !important;
+        z-index: 25 !important;
+    }
+    .rack-column-wrapper .indicator-area .area-label,
+    .rack-column-wrapper .deck-area .area-label {
+        position: static !important;
+        background: transparent !important;
+        color: #e2e8f0 !important;
+        font-size: 8px !important;
+        font-weight: 700 !important;
+        padding: 0 !important;
+        line-height: 1.05 !important;
+        white-space: nowrap !important;
+        pointer-events: none !important;
+    }
+    .rack-column-wrapper .center-table-hub .discard-slot,
+    .rack-column-wrapper .center-table-hub .deck-pile {
+        width: calc(27px * var(--discard-zoom));
+        height: calc(34px * var(--discard-zoom));
+        font-size: calc(10.5px * var(--discard-zoom));
+    }
+    .rack-score-msg-row {
+        position: static !important;
+        transform: none !important;
+        display: block !important;
+        height: 0 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+    .rack-score-msg-row .rack-action-btns {
+        position: fixed !important;
+        right: 12px !important;
+        bottom: 4px !important;
+        z-index: 50 !important;
+        display: flex !important;
+        gap: 5px !important;
+    }
+    .rack-container { width: fit-content !important; max-width: 74vw !important; padding: 4px 6px !important; margin: 2px auto 0 auto !important; }
+    .rack-row { grid-template-columns: repeat(15, minmax(18px, 28px)) !important; gap: 0.5px !important; padding: 2px !important; margin-bottom: 2.5px !important; }
+    .slot { height: clamp(31px, 8.8dvh, 41px) !important; }
+    .tile { font-size: clamp(12px, 2.4vw, 15px) !important; }
+    .rack-bottom-actions {
+        padding-right: 118px !important;
+        margin-top: 2px !important;
+    }
+    .rack-bottom-actions .btn { padding: 3.5px 12px; font-size: 10.5px; }
+}
+
+/* 2. Senin Özel Telefon Yatay Konumlandırma Ayarların (En Yüksek Öncelikli) */
+#left-discard-zone {
+    position: fixed !important; left: 9.3% !important; top: 66.4% !important;
+    right: auto !important; bottom: auto !important; margin: 0 !important;
+    width: 10.4vw !important; height: 11.5vh !important; min-width: 0 !important; max-width: none !important;
+}
+#right-discard-zone {
+    position: fixed !important; left: 76.5% !important; top: 66.6% !important;
+    right: auto !important; bottom: auto !important; margin: 0 !important;
+    width: 4.5vw !important; height: 13vh !important; min-width: 0 !important; max-width: none !important;
+}
+#corner-tl {
+    position: fixed !important; left: 21.4% !important; top: 6.4% !important;
+    right: auto !important; bottom: auto !important; transform: none !important; margin: 0 !important;
+    width: 11.1vw !important; height: 11.3vh !important; min-width: 0 !important; max-width: none !important;
+}
+#corner-tl-slot {
+    position: relative !important; left: auto !important; top: auto !important;
+    width: 3.4vw !important; height: 9.5vh !important;
+}
+#corner-tr {
+    position: fixed !important; left: 67.7% !important; top: 9.3% !important;
+    right: auto !important; bottom: auto !important; transform: none !important; margin: 0 !important;
+    width: 11.1vw !important; height: 11.3vh !important; min-width: 0 !important; max-width: none !important;
+}
+#corner-tr-slot > .tile {
+    position: static !important; transform: none !important; margin: 0 auto !important;
+    width: 3.6vw !important; height: 10.3vh !important;
+}
+
+/* Yere Açılan Perler (Güncel Stüdyo Konumu & Boyutu) */
+#melds-board {
+    position: fixed !important; left: 21% !important; top: 19.6% !important;
+    right: auto !important; bottom: auto !important;
+    width: 58vw !important; height: 34.8vh !important;
+    min-width: 0 !important; max-width: none !important; margin: 0 !important;
+    background: transparent !important; border: none !important; box-shadow: none !important;
+    transform: perspective(650px) rotateX(14deg) !important;
+    transform-origin: center bottom !important;
+    padding: 2px !important;
+}
+#melds-board .melds-placeholder { display: none !important; }
+#melds-board .melds-columns-grid {
+    display: grid !important;
+    grid-template-columns: 0.9fr 1.35fr 0.85fr !important;
+    grid-template-rows: 1fr !important;
+    gap: 4px 10px !important;
+    width: 100% !important;
+    height: 100% !important;
+    align-items: stretch !important;
+}
+#melds-board .meld-player-col {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 2px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    flex-wrap: wrap !important;
+    align-items: flex-start !important;
+    align-content: flex-start !important;
+    gap: 4px 6px !important;
+    height: 100% !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+}
+#melds-board .meld-player-col-title {
+    display: none !important;
+}
+#melds-board .meld-group {
+    background: transparent !important;
+    border: none !important;
+    padding: 0 !important;
+    gap: 1px !important;
+    box-shadow: none !important;
+    flex: 0 0 auto !important;
+    width: max-content !important;
+}
+#melds-board .meld-tile {
+    width: 15px !important;
+    height: 20px !important;
+    font-size: 9px !important;
+    font-weight: 800 !important;
+    background: linear-gradient(180deg, #ffffff 0%, #f1ede4 100%) !important;
+    border-radius: 2.5px !important;
+    box-shadow: 0 2px 0 #b8afa4, 0 3px 5px rgba(0, 0, 0, 0.45) !important;
+}
+#melds-board .meld-tile .tile-dot {
+    width: 3px !important;
+    height: 3px !important;
+    margin-top: 1px !important;
+}
+
+/* Gösterge ve Yerden Çek (Istakanın Üst Sol ve Sağ Köşesi) */
+.rack-column-wrapper .indicator-area {
+    position: fixed !important; left: 34.4% !important; top: 52.5% !important;
+    right: auto !important; bottom: auto !important; transform: none !important; margin: 0 !important;
+    width: 3.8vw !important; height: 12.7vh !important; z-index: 58 !important;
+}
+.rack-column-wrapper .deck-area {
+    position: fixed !important; left: 61.7% !important; top: 52.5% !important;
+    right: auto !important; bottom: auto !important; transform: none !important; margin: 0 !important;
+    width: 4.7vw !important; height: 12.7vh !important; z-index: 58 !important;
+}
+#rack-mini-score {
+    position: fixed !important; left: 22.4% !important; top: 60.5% !important;
+    right: auto !important; bottom: auto !important; transform: none !important; margin: 0 !important;
+    width: auto !important; min-width: 11.5vw !important; height: auto !important;
+    font-size: 10px !important; padding: 2.5px 10px !important; white-space: nowrap !important;
+}
+#top-openings-list {
+    position: fixed !important; left: 0.5% !important; top: 7.1% !important;
+    right: auto !important; bottom: auto !important; transform: none !important; margin: 0 !important;
+    width: auto !important; min-width: 9.3vw !important; height: auto !important;
+}
+#center-turn-pill {
+    display: none !important;
+}
