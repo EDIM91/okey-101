@@ -10884,7 +10884,7 @@ function sortBySeries() {
 
            const scheduledSeat = seat;
 
-            // 1. Aşama (1.2 saniye sonra): El açma veya masaya işlek taş işleme
+                 // 1. Aşama (1.2 saniye sonra): El açma veya masaya işlek taş işleme
       setTimeout(() => {
         if (typeof netMode === "undefined" || netMode !== "host") return;
         if (typeof pendingRoundEnd !== "undefined" && pendingRoundEnd) return;
@@ -10893,33 +10893,45 @@ function sortBySeries() {
         const stepBot = Array.isArray(players) ? players.find(p => p && p.seatIndex === scheduledSeat) : null;
         if (!stepBot) return;
 
-        if (typeof tryOpenBotHand === "function") {
+        const wasOpenedBefore = Boolean(stepBot.opened);
+
+        if (!wasOpenedBefore && typeof tryOpenBotHand === "function") {
           try { tryOpenBotHand(stepBot, scheduledSeat); } catch (_) {}
         }
-
-        // Kural Emniyeti: Yandan taş aldı ama eli açılmadıysa, taşı geri koy ve ortadan çek
-        if (!stepBot.opened && stepBot.__tookLeftForOpen) {
-          const { tile: takenTile, fromSeat } = stepBot.__tookLeftForOpen;
-          stepBot.__tookLeftForOpen = null;
-          if (takenTile && Array.isArray(stepBot.hand)) {
-            const tIdx = stepBot.hand.findIndex(t => t && (t === takenTile || (takenTile.id && t.id === takenTile.id)));
-            if (tIdx >= 0) {
-              stepBot.hand.splice(tIdx, 1);
-              if (players[fromSeat] && Array.isArray(players[fromSeat].discardPile)) {
-                players[fromSeat].discardPile.push(takenTile);
-              }
-              if (typeof window.processDrawDeck === "function" && Array.isArray(deck) && deck.length > 0) {
-                window.processDrawDeck(scheduledSeat, null);
-              }
-              if (typeof broadcastGameState === "function" && netMode === "host") broadcastGameState();
-            }
-          }
-        }
-
         if (stepBot.opened) {
           try { botLayOffAndStealOkeys(stepBot, scheduledSeat); } catch (_) {}
         }
+
+        // Kural Emniyeti: Yandan el açmak için aldı ama açmadıysa VEYA işlemek için aldı ama hala elindeyse geri koy
+        const sideTake = stepBot.__tookLeftForOpen || stepBot.__tookLeftForLayOff;
+        if (sideTake && sideTake.tile) {
+          const { tile: takenTile, fromSeat } = sideTake;
+          const stillInHandIdx = Array.isArray(stepBot.hand)
+            ? stepBot.hand.findIndex(t => t && (t === takenTile || (takenTile.id && t.id === takenTile.id)))
+            : -1;
+
+          const failedToOpen = !wasOpenedBefore && !stepBot.opened;
+          const failedToUseTile = stillInHandIdx >= 0;
+
+          if (failedToOpen || failedToUseTile) {
+            stepBot.__tookLeftForOpen = null;
+            stepBot.__tookLeftForLayOff = null;
+            if (stillInHandIdx >= 0) stepBot.hand.splice(stillInHandIdx, 1);
+            if (players[fromSeat] && Array.isArray(players[fromSeat].discardPile)) {
+              players[fromSeat].discardPile.push(takenTile);
+            }
+            if (typeof window.processDrawDeck === "function" && Array.isArray(deck) && deck.length > 0) {
+              window.processDrawDeck(scheduledSeat, null);
+            }
+            if (typeof broadcastGameState === "function" && netMode === "host") {
+              broadcastGameState(`${stepBot.name}: Yandan aldığı taşı kullanamadığı için geri bıraktı ve ortadan çekti.`);
+            }
+          }
+        }
+        stepBot.__tookLeftForOpen = null;
+        stepBot.__tookLeftForLayOff = null;
       }, 1200);
+
 
 
       // 2. Aşama (2.6 saniye sonra): Elindeki taşı yere atma
