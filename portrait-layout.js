@@ -3,20 +3,29 @@
     if (groupEl.classList.contains("pair-meld")) return "pair";
     const tiles = Array.from(groupEl.querySelectorAll(".meld-tile"));
     if (tiles.length === 2) return "pair";
-    const nums = tiles
-      .filter(t => {
-        const txt = t.textContent.trim();
-        const isJoker = t.classList.contains("fake-okey") ||
-                        t.classList.contains("joker") ||
-                        t.classList.contains("okey") ||
-                        t.classList.contains("is-okey") ||
-                        t.dataset.isOkey === "true" ||
-                        txt.includes("★") ||
-                        txt.includes("O");
-        return !isJoker;
-      })
-      .map(t => parseInt(t.textContent.trim(), 10))
-      .filter(n => !isNaN(n));
+
+    const nums = [];
+    tiles.forEach(t => {
+      if (t.classList.contains("fake-okey")) {
+        const okeyObj = window.okeyTile || (window.__mabedLab && typeof window.__mabedLab.getOkeyTile === "function" ? window.__mabedLab.getOkeyTile() : null);
+        if (okeyObj && typeof okeyObj.number === "number") {
+          nums.push(okeyObj.number);
+        }
+        return;
+      }
+      const txt = t.textContent.trim();
+      const isRealOkey = t.classList.contains("joker") ||
+                         t.classList.contains("okey") ||
+                         t.classList.contains("is-okey") ||
+                         t.dataset.isOkey === "true" ||
+                         txt.includes("★") ||
+                         txt.includes("O");
+      if (isRealOkey) return;
+
+      const n = parseInt(txt, 10);
+      if (!isNaN(n)) nums.push(n);
+    });
+
     if (nums.length >= 2 && new Set(nums).size === 1) return "set";
     return "run";
   }
