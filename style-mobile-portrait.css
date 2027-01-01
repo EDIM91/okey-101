@@ -185,33 +185,32 @@ body {
     display: contents !important;
 }
 
-/* Bölge 1 -> Seri Perler (Alt Alta 5 Sıra, Yan Yana 2 Sütun) */
+/* Bölge 1 -> Seri Perler (Alt Alta 6 Sıra, 1px Dikey Boşluk, Kırpılmasız) */
 #mabed-zone-runs {
     position: fixed !important;
     left: 13.24% !important;
     top: 14.11% !important;
     width: 75.25vw !important;
-    height: 18.67vh !important;
+    height: 19.50vh !important;
     display: grid !important;
     grid-auto-flow: column !important;
-    grid-template-rows: repeat(5, 28px) !important;
+    grid-template-rows: repeat(6, 25px) !important;
     grid-template-columns: repeat(2, max-content) !important;
     grid-auto-columns: max-content !important;
     align-content: start !important;
     align-items: center !important;
     justify-content: space-between !important;
-    gap: 3px 10px !important;
-    padding: 2px !important;
+    gap: 1px 10px !important;
+    padding: 0px 2px !important;
     box-sizing: border-box !important;
-    overflow-x: auto !important;
-    overflow-y: hidden !important;
+    overflow: visible !important;
     pointer-events: auto !important;
     transform: perspective(650px) rotateX(10deg) !important;
     transform-origin: center bottom !important;
     z-index: 43 !important;
 }
 
-/* Bölge 2 -> Grup Perler (Genişletilmiş: 2 Sütun Rahat Sığar) */
+/* Bölge 2 -> Grup Perler (Kırpılmasız) */
 #mabed-zone-sets {
     position: fixed !important;
     left: 13.50% !important;
@@ -220,43 +219,40 @@ body {
     height: 27.00vh !important;
     display: grid !important;
     grid-auto-flow: column !important;
-    grid-template-rows: repeat(7, 28px) !important;
+    grid-template-rows: repeat(7, 25px) !important;
     grid-template-columns: repeat(2, max-content) !important;
     grid-auto-columns: max-content !important;
     align-content: start !important;
     align-items: center !important;
     justify-content: start !important;
-    gap: 3px 5px !important;
+    gap: 2px 5px !important;
     padding: 2px !important;
     box-sizing: border-box !important;
-    overflow-x: auto !important;
-    overflow-y: hidden !important;
+    overflow: visible !important;
     pointer-events: auto !important;
     transform: perspective(650px) rotateX(10deg) !important;
     transform-origin: center bottom !important;
     z-index: 43 !important;
 }
 
-/* Bölge 3 -> Çift Perler (Sağa Kaydırılmış ve Daraltılmış) */
+/* Bölge 3 -> Çift Perler (Alt Orta Yatay Şerit: Yan Yana 7 Çift × Alt Alta 2 Sıra = 14 Çift) */
 #mabed-zone-pairs {
     position: fixed !important;
-    left: 58.50% !important;
-    top: 32.78% !important;
-    width: 28.00vw !important;
-    height: 27.00vh !important;
+    left: 14.22% !important;
+    top: 55.78% !important;
+    width: 68.14vw !important;
+    height: 7.00vh !important;
     display: grid !important;
-    grid-auto-flow: column !important;
-    grid-template-rows: repeat(7, 28px) !important;
-    grid-template-columns: repeat(2, max-content) !important;
-    grid-auto-columns: max-content !important;
+    grid-auto-flow: row !important;
+    grid-template-columns: repeat(7, max-content) !important;
+    grid-template-rows: repeat(2, 25px) !important;
     align-content: start !important;
     align-items: center !important;
     justify-content: start !important;
-    gap: 3px 4px !important;
-    padding: 2px !important;
+    gap: 2px 2px !important;
+    padding: 1px 2px !important;
     box-sizing: border-box !important;
-    overflow-x: auto !important;
-    overflow-y: hidden !important;
+    overflow: visible !important;
     pointer-events: auto !important;
     transform: perspective(650px) rotateX(10deg) !important;
     transform-origin: center bottom !important;
@@ -281,9 +277,9 @@ body {
 #melds-board .meld-group.drag-over,
 #melds-board .meld-group.layoff-hover,
 #melds-board .meld-group.can-layoff:hover {
-    transform: scale(1.2) translateY(-2px) !important;
-    z-index: 80 !important;
-    box-shadow: 0 0 0 2px #00e676, 0 6px 14px rgba(0, 230, 118, 0.75) !important;
+    transform: scale(1.38) translateY(-3px) !important;
+    z-index: 95 !important;
+    box-shadow: 0 0 0 2px #00e676, 0 8px 18px rgba(0, 230, 118, 0.85) !important;
     border-radius: 4px !important;
 }
 #melds-board .meld-tile,
