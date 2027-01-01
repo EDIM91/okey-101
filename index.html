@@ -7951,16 +7951,15 @@ function calculateRackScore() {
                     const hasValidBlocks = (!openedByPairs && totalSeriesPoints > 0) || ((openedByPairs || tableHasPairs) && totalPairs > 0);
                     openBtn.disabled = !hasValidBlocks;
                     openBtn.innerText = hasValidBlocks ? "Perleri İndir" : "El Açık";
-                                        if (dynBar && dynBtn) {
+                    if (dynBar && dynBtn) {
                         const indBtn = document.getElementById('indicator-open-btn');
                         const hasIndBtn = Boolean(indBtn && indBtn.style.display !== 'none');
-                        const showDyn = isMyTurn() && (canSeries || canPairs || hasIndBtn);
+                        const showDyn = isMyTurn() && (hasValidBlocks || hasIndBtn);
                         dynBar.classList.toggle('visible', showDyn);
-                        dynBtn.disabled = !(canSeries || canPairs);
-                        dynBtn.innerText = openBtn.innerText;
+                        dynBtn.disabled = !hasValidBlocks;
+                        dynBtn.innerText = "Perleri İndir";
                     }
-
-                                } else {
+                } else {
                     openBtn.disabled = !(canSeries || canPairs);
                     if (canPairs && !canSeries) openBtn.innerText = `El Aç (${totalPairs} Çift)`;
                     else if (canSeries) openBtn.innerText = `El Aç (${totalSeriesPoints})`;
@@ -8599,20 +8598,20 @@ function sortBySeries() {
 
             const kindPriority = (c) => {
                 switch (c.kind) {
-                    case 'wild-group-3': return 22;
-                    case 'wild-group-4': return 20;
-                    case 'wild-run-bridge': return 18;
-                    case 'wild-run-edge': return 16;
+                    case 'wild-group-3': return 26;
+                    case 'wild-run-bridge': return 22;
+                    case 'wild-run-edge': return 20;
                     case 'wild-run-2ok': return 10;
                     case 'wild-group-2ok': return 8;
-                    case 'wild-run-extend': return -35; // hazır peri okeyle uzatmak son çare
+                    case 'wild-group-4': return -40;
+                    case 'wild-run-extend': return -45;
                     default: return 0;
                 }
             };
 
             const candidates = Array.from(candMap.values()).sort((a, b) => {
-                const effA = a.points + kindPriority(a) + a.highNumScore * 0.6 - a.okeysNeeded * 6;
-                const effB = b.points + kindPriority(b) + b.highNumScore * 0.6 - b.okeysNeeded * 6;
+                const effA = a.points * 1.5 + kindPriority(a) + a.highNumScore * 0.4 - a.okeysNeeded * 8;
+                const effB = b.points * 1.5 + kindPriority(b) + b.highNumScore * 0.4 - b.okeysNeeded * 8;
                 return (effB - effA) || (b.tileCount - a.tileCount);
             });
 
@@ -8632,8 +8631,8 @@ function sortBySeries() {
                     tilesUsed += c.tileCount + c.okeysNeeded;
                     kindBonus += kindPriority(c);
                     highNumTotal += c.highNumScore;
-                    if (c.extendsReady && c.isWild) {
-                        extendPenalty += c.okeysNeeded * 45;
+                    if ((c.extendsReady || c.kind === 'wild-group-4') && c.isWild) {
+                        extendPenalty += c.okeysNeeded * 55;
                     }
                 }
 
@@ -8644,15 +8643,15 @@ function sortBySeries() {
                 const multiOkeySpreadBonus = (okeys.length >= 2 && okeysUsed === 2 && list.filter(c => c.isWild).length >= 2) ? 28 : 0;
 
                 return (
-                    pts +
+                    pts * 1.45 +
                     crossesBarrier +
                     crossesSiler +
                     barrierProgress +
                     kindBonus +
-                    highNumTotal * 0.4 +
+                    highNumTotal * 0.25 +
                     multiOkeySpreadBonus +
-                    tilesUsed * 1.1 +
-                    list.length * 4 -
+                    tilesUsed * 0.35 +
+                    list.length * 3 -
                     remainingPenalty * 0.4 -
                     extendPenalty
                 );
