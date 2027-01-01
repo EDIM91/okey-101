@@ -6154,7 +6154,7 @@ const OKEY101_RULES = Object.freeze({
                 number: tile.number,
                 isOkey: isActualOkey(tile),
                 isIndicatorMatch: isIndicatorMatchTile(tile),
-                orig: tile
+                                orig: tile
             };
         }
 
@@ -6165,7 +6165,9 @@ const OKEY101_RULES = Object.freeze({
             const myPile = players[mySeatIndex]?.discardPile || [];
             const isFirstTurnBeforeDiscard = myPile.length === 0 && !indicatorBonusClaimed && !hasPlayerOpened;
             const hasMatchingIndicator = indicatorTile && rack.some(t => t && !t.isFakeOkey && t.color === indicatorTile.color && t.number === indicatorTile.number);
-            if (isFirstTurnBeforeDiscard && hasMatchingIndicator && isMyTurn()) {
+            const isSeriesMode = window.__rackSortMode === 'series';
+
+            if (isFirstTurnBeforeDiscard && hasMatchingIndicator && isMyTurn() && !isSeriesMode) {
                 btn.style.display = 'inline-block';
                 const dynBar = document.getElementById('dynamic-open-bar');
                 if (dynBar) dynBar.classList.add('visible');
@@ -6175,6 +6177,7 @@ const OKEY101_RULES = Object.freeze({
         }
 
         function openIndicatorPair() {
+
             if (!indicatorTile || indicatorBonusClaimed) return;
             const matchIdx = rack.findIndex(t => t && !t.isFakeOkey && t.color === indicatorTile.color && t.number === indicatorTile.number);
             if (matchIdx === -1) return;
@@ -7957,18 +7960,23 @@ function calculateRackScore() {
                         dynBtn.innerText = openBtn.innerText;
                     }
 
-                } else {
+                                } else {
                     openBtn.disabled = !(canSeries || canPairs);
                     if (canPairs && !canSeries) openBtn.innerText = `El Aç (${totalPairs} Çift)`;
                     else if (canSeries) openBtn.innerText = `El Aç (${totalSeriesPoints})`;
                     else openBtn.innerText = `El Aç (${currentMinSeriesThreshold})`;
-                                        if (dynBar && dynBtn) {
-                        const showDyn = isMyTurn() && (canSeries || canPairs);
+                    if (dynBar && dynBtn) {
+                        if (typeof updateIndicatorBonusBtn === 'function') updateIndicatorBonusBtn();
+                        const indBtn = document.getElementById('indicator-open-btn');
+                        const hasIndBtn = Boolean(indBtn && indBtn.style.display !== 'none');
+                        const showDyn = isMyTurn() && (canSeries || canPairs || hasIndBtn);
                         dynBar.classList.toggle('visible', showDyn);
+                        dynBtn.style.display = (canSeries || canPairs) ? 'inline-block' : 'none';
                         dynBtn.disabled = !(canSeries || canPairs);
                         dynBtn.innerText = openBtn.innerText;
                     }
                 }
+
             }
 
                         // Istakanın sol üst köşesindeki konuşma balonunu güncelle
